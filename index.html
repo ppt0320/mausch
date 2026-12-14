@@ -67,7 +67,7 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <button type="button" class="btn" onclick="ledger.open('stock')">Cancelar</button>
 </form><h3>Mis bodegas</h3><div id="warehouseButtons"></div></div>
 <div id="inventory" class="item hidden"></div>
-<div id="stockTabs" class="hidden"><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
+<div id="stockTabs" class="hidden"><button id="addProduct" class="btn">＋ Agregar producto</button><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
 <div id="records"><h2 id="historyLabel">Historial</h2>
@@ -264,7 +264,7 @@ const ledger = (() => {
   }
   const el = id => document.getElementById(id)
   const norm = value => value.trim().replace(/\s+/g,' ').toLocaleLowerCase('es')
-  const group = r => JSON.stringify((r.kind==='stock' ? [r.warehouse,r.product] : [r.provider]).map(norm))
+  const group = r => JSON.stringify((['stock','product'].includes(r.kind) ? [r.warehouse,r.product] : [r.provider]).map(norm))
   const cents = n => Math.round(Number(n)*100)
   const units = n => Math.round(Number(n)*1000)
   function value(r) {
@@ -339,6 +339,13 @@ const ledger = (() => {
     displayDay(r.date)
   }
   let movement=''
+  function productList(name){
+    const products=new Map()
+    for(const r of read()){
+      if(['stock','product'].includes(r.kind)&&norm(r.warehouse)===norm(name))products.set(group(r),r.product)
+    }
+    return products
+  }
   function stockView(name,mode){
     activeWarehouse=name
     movement=mode
@@ -347,22 +354,25 @@ const ledger = (() => {
     el('inventory').classList.toggle('hidden',!name)
     el('stockTabs').classList.toggle('hidden',!name||!!mode)
     el('records').classList.toggle('hidden',mode!=='Historial')
-    el('ledgerForm').classList.toggle('hidden',!['Entrada','Salida'].includes(mode))
+    el('ledgerForm').classList.toggle('hidden',!['Entrada','Salida','Producto'].includes(mode))
     back.textContent=mode?'← '+name:name?'← Mis bodegas':'← Inicio'
     back.onclick=()=>mode?open('stock',name):name?open('stock'):show('appHome')
     if(!name)return chooseWarehouse()
     rows=currentRows()
     el('ledgerTitle').textContent=name
     const totals=balances(rows)
-    const products=new Map(rows.map(r=>[group(r),r.product]))
+    const products=productList(name)
+    for(const key of products.keys())if(!totals.has(key))totals.set(key,0)
     const fmtQty=n=>(n/1000).toLocaleString('es-MX')
     const lines=Array.from(products,([key,p])=>'<div><span>'+esc(p)+'</span><b>'+fmtQty(totals.get(key))+'</b></div>')
     el('inventory').innerHTML='<strong>Existencias actuales</strong>'+lines.join('')+
       '<div><span>Total</span><span>'+fmtQty([...totals.values()].reduce((a,b)=>a+b,0))+'</span></div>'
     const actions=el('stockTabs').children
-    ;['Entrada','Salida','Historial'].forEach((action,i)=>actions[i].onclick=()=>open('stock',name,action))
-    actions[1].disabled=![...totals.values()].some(n=>n>0)
-    actions[1].style.opacity=actions[1].disabled?'.5':'1'
+    ;['Producto','Entrada','Salida','Historial'].forEach((action,i)=>actions[i].onclick=()=>open('stock',name,action))
+    actions[1].disabled=!products.size
+    actions[1].style.opacity=products.size?'1':'.5'
+    actions[2].disabled=![...totals.values()].some(n=>n>0)
+    actions[2].style.opacity=actions[2].disabled?'.5':'1'
     if(!mode)return
     if(mode==='Historial'){
       el('historyLabel').textContent='Historial de movimientos'
@@ -370,11 +380,30 @@ const ledger = (() => {
       el('ledgerSearch').oninput=el('ledgerDay').onchange=render
       return render()
     }
+    if(mode==='Producto'){
+      const form=el('ledgerForm')
+      el('entryFields').innerHTML='<h3>Agregar producto</h3><label>Nombre del producto<input name="product" maxlength="120" required placeholder="Ej. Café"></label>'
+      el('entryTotal').textContent=''
+      form.querySelector('button').textContent='Guardar producto'
+      form.onsubmit=e=>{
+        e.preventDefault()
+        const product=form.elements.product.value.trim().replace(/\s+/g,' ')
+        if(!product)return alert('Escribe un nombre para el producto.')
+        const r={kind:'product',warehouse:name,product,id:uid(),date:today(),created:Date.now()}
+        try{
+          if(productList(name).has(group(r)))return alert('Este producto ya existe en la bodega. Usa Agregar stock.')
+          localStorage.setItem(prefix+r.id,JSON.stringify(r))
+        }catch{return alert('No se pudo guardar el producto. Revisa el espacio disponible.')}
+        open('stock',name,'Entrada')
+        form.elements.product.value=product
+      }
+      return
+    }
     const out=mode==='Salida'
     el('entryFields').innerHTML='<h3>'+(out?'Registrar salida':'Agregar stock')+'</h3>'+
-      (out?'<label>Producto<select name="product" required><option value="">Seleccionar producto</option>'+
-        [...products].filter(([k])=>totals.get(k)>0).map(([,p])=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join('')+
-        '</select></label>':field('product'))+field('qty')+(out?field('client'):'')+field('date')
+      '<label>Producto<select name="product" required><option value="">Seleccionar producto</option>'+
+        [...products].filter(([k])=>!out||totals.get(k)>0).map(([,p])=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join('')+
+        '</select></label>'+field('qty')+(out?field('client'):'')+field('date')
     el('entryTotal').textContent=''
     el('ledgerForm').querySelector('button').textContent=out?'Guardar salida':'Guardar entrada'
     el('ledgerForm').onsubmit=submit
