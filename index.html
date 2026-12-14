@@ -53,6 +53,13 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <section id="ledgerPage" class="hidden">
 <button class="btn" onclick="show('appHome')">← Inicio</button>
 <h2 id="ledgerTitle"></h2><div class="notice">Guardado local · Sin sincronización</div>
+<div id="warehousePanel" class="hidden">
+<label id="warehouseChoice">Bodega activa<select id="warehouseSelect"></select></label>
+<button class="btn" id="addWarehouse">＋ Crear otra bodega</button>
+<form id="warehouseForm" class="item">
+<label>Nombre de la bodega<input id="warehouseName" required maxlength="80" placeholder="Ej. Bodega Norte"></label>
+<button type="submit" class="primary">Crear bodega</button>
+</form></div>
 <div id="stockTabs" class="hidden"><button class="btn">Entradas</button><button class="btn">Salidas</button><button class="btn">Historial</button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
@@ -334,6 +341,45 @@ const ledger = (() => {
       el('ledgerForm').querySelector('button').textContent=i?'Guardar salida':'Guardar entrada'
     }
   }
+  let activeWarehouse=''
+  const picker=el('warehouseSelect'), createForm=el('warehouseForm')
+  function warehouses(){
+    const names=new Map()
+    for(const r of read()){
+      if((r.kind==='warehouse'||r.kind==='stock')&&r.warehouse) names.set(norm(r.warehouse),r.warehouse)
+    }
+    return names
+  }
+  function chooseWarehouse(){
+    const names=warehouses()
+    picker.replaceChildren(...Array.from(names.values(),name=>new Option(name,name)))
+    activeWarehouse=names.get(norm(activeWarehouse))||picker.value
+    picker.value=activeWarehouse
+    el('warehouseChoice').classList.toggle('hidden',!activeWarehouse)
+    el('addWarehouse').classList.toggle('hidden',!activeWarehouse)
+    createForm.classList.toggle('hidden',!!activeWarehouse)
+    createForm.reset()
+  }
+  picker.onchange=()=>{activeWarehouse=picker.value;open('stock')}
+  el('addWarehouse').onclick=()=>{
+    createForm.classList.toggle('hidden')
+    if(!createForm.classList.contains('hidden'))el('warehouseName').focus()
+  }
+  createForm.onsubmit=e=>{
+    e.preventDefault()
+    const warehouse=el('warehouseName').value.trim().replace(/\s+/g,' ')
+    if(!warehouse)return alert('Escribe un nombre para la bodega.')
+    if(warehouses().has(norm(warehouse)))return alert('Ya existe esa bodega. Elígela en la lista.')
+    const r={kind:'warehouse',id:uid(),created:Date.now(),date:today(),warehouse}
+    try{localStorage.setItem(prefix+r.id,JSON.stringify(r))}
+    catch{return alert('No se pudo guardar la bodega. Revisa el espacio disponible.')}
+    activeWarehouse=warehouse
+    open('stock')
+    stockMode(0)
+  }
+  function currentRows(){
+    return read().filter(r=>r.kind===kind&&(kind!=='stock'||norm(r.warehouse)===norm(activeWarehouse)))
+  }
   function open(next){
     if(next==='diary'){
       show('chat')
@@ -341,10 +387,19 @@ const ledger = (() => {
       return displayDay(note.value?dateBox.value:today())
     }
     kind=next
-    try { rows=read().filter(r=>r.kind===kind) } catch { return alert('No se pudo leer el historial local.') }
+    try {
+      if(kind==='stock')chooseWarehouse()
+      rows=currentRows()
+    } catch { return alert('No se pudo leer el historial local.') }
     show('ledgerPage')
     el('ledgerTitle').textContent=titles[kind]
-    el('entryFields').innerHTML=['date',...fields[kind],'note'].map(field).join('')
+    el('warehousePanel').classList.toggle('hidden',kind!=='stock')
+    if(kind==='stock'&&!activeWarehouse){
+      for(const id of ['stockTabs','ledgerForm','records'])el(id).classList.add('hidden')
+      window.scrollTo(0,0)
+      return
+    }
+    el('entryFields').innerHTML=['date',...fields[kind],'note'].filter(k=>k!=='warehouse').map(field).join('')
     const stock=kind==='stock'
     el('stockTabs').classList.toggle('hidden',!stock)
     el('records').classList.remove('hidden')
@@ -373,12 +428,16 @@ const ledger = (() => {
   function submit(event){
     event.preventDefault()
     const r={kind,id:uid(),created:Date.now()}
+    if(kind==='stock'){
+      if(!activeWarehouse)return
+      r.warehouse=activeWarehouse
+    }
     for(const [k,v] of new FormData(event.target)){
       r[k]=v.trim()
       if(!r[k]&&(k!=='note'||kind==='diary')) return alert('Completa el campo '+labels[k])
     }
     try {
-      rows=read().filter(x=>x.kind===kind)
+      rows=currentRows()
       validate(rows,r)
       localStorage.setItem(prefix+r.id,JSON.stringify(r))
     } catch(error){ return alert('No se guardó. '+error.message) }
