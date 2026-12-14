@@ -25,10 +25,10 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 #salesPanel .account{text-align:left;font-size:16px}
 #salesPanel .account::after{content:'›';float:right}
 #receiptContent .receiptClient{font:800 23px/1.25 -apple-system,sans-serif;overflow-wrap:anywhere;text-align:center;margin:16px 0;padding:12px 0;border-block:1px solid #aaa}
-#sendSale{display:none}
-body:has(#receiptView:not(.hidden) .receiptClient) :is(header,nav),#receiptView:has(.receiptClient) :is(.actions,#printReceipt){display:none!important}
-#receiptView:has(.receiptClient) #sendSale{display:block}
-#receiptView:has(.receiptClient){padding-top:12px}
+body[data-page="receiptView"] header,body[data-page="receiptView"] nav{display:none!important}
+#receiptView{padding-top:16px}
+#receiptView>.row{max-width:420px;margin:auto}
+#receiptContent{overflow-wrap:anywhere;line-height:1.65}
 .stockRow{display:flex;align-items:baseline;gap:8px;text-align:left;background:none;border:0;width:100%;min-height:44px;padding:10px 0;font:inherit;line-height:1.4;color:#69e69c}
 .stockRow.outgoing{color:#ff8080;padding-left:12px}
 .stockRow span{flex:1;overflow-wrap:anywhere}
@@ -86,36 +86,129 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 @media(max-width:420px){header{padding-left:12px;padding-right:12px}.header-action{padding:7px 8px;font-size:11px}.header-side{max-width:58%}#syncIndicator{font-size:10px}.brand{font-size:26px}}
 </style>
 
-</head><body>
-<header><div><button class="brand" onclick="show('appHome')">MAU$</button><div class="sub">GESTIÓN DIARIA</div></div><div class="header-side"><div class="header-actions"><button class="header-action" type="button" onclick="backup()" aria-label="Crear respaldo" title="Guardar un respaldo de cajas y movimientos">↧ Respaldar caja</button><button class="header-action" type="button" onclick="show('settings')" aria-label="Cuenta y sincronización">⚙ Cuenta</button></div><div class="muted" id="today"></div><div class="notice" id="syncIndicator" role="status" aria-live="polite">Solo en este dispositivo</div></div></header><main>
+<style>
+body:not([data-page="appHome"]) header{display:none}
+body[data-page="appHome"] header{padding:24px 20px 18px;border:none!important}
+main{max-width:660px;margin:auto}
+body:not([data-page="appHome"]) main{padding-top:16px}
+body[data-page="chat"] main{padding-top:0}
+button,summary{cursor:pointer}
+#appHome .module-grid{display:flex;flex-direction:column;gap:0;margin:8px 0 24px}
+#appHome .module-grid button.module-card{display:flex;align-items:center;gap:16px;padding:16px 4px;min-height:72px;border-radius:0;background:transparent!important;border:0!important;border-bottom:1px solid #302d28!important}
+#appHome .module-grid .module-card .module-icon{display:grid;place-items:center;width:39px;height:39px;font-size:21px;flex:none;margin:0}
+#appHome .module-card b{font-size:18px;font-weight:600}
+#appHome .module-card .chevron{display:block;margin-left:auto}
+#appHome .notice{margin-top:16px;color:#afa496}
+.fold{margin:12px 0;min-width:0}
+.fold summary,#historyFilters summary{padding:12px 0;color:#ddbd94;font-size:15px}
+.fold .btn{margin:6px 0}
+#ledgerTitle{font-size:27px;margin:18px 0}
+#ledgerPage>button:first-child,#chat .bar button,#hub .row .btn{background:transparent!important;border:none!important;color:#ddbd94!important;padding:8px 0}
+#ledgerPage .btn,#ledgerPage .primary{font-size:16px}
+#salesMenu button:not(.primary),#warehouseButtons button,#supplierList button,#salesPanel button.account{background:transparent!important;border:0!important;border-bottom:1px solid #37322d!important;border-radius:0;text-align:left;padding:16px 3px}
+#salesMenu button:not(.primary)::after{content:'›';float:right;color:#ddbd94}
+#salesMenu,#warehouseButtons,#supplierList{display:grid;gap:0}
+#personTools{display:flex;flex-direction:column;gap:10px}
+#personTools #newRecord{order:-1}
+#personTools>label,#ledgerPage[data-section=sales]:not(.writing) #newRecord,#ledgerPage.writing :is(#salesMenu,#records,#statement,#supplierList),#ledgerPage[data-section=debts]:not(.supplierDetail) #statement{display:none}
+#ledgerPage[data-section=debts]:not(.supplierDetail) #records{display:none}
+#ledgerPage.writing #newRecord{background:transparent!important;color:#ddbd94!important;width:auto;align-self:flex-end;padding:4px;margin:0}
+#records h2,#ledgerTotals:empty{display:none}
+#ledgerPage[data-section=sales] #ledgerTotals{font-size:14px;color:#cab89f}
+#ledgerPage[data-section=debts] #ledgerTotals{display:none}
+#ledgerPage[data-section=debts] #supplierList{order:-2;font-weight:700;font-size:20px}
+#supplierList .dueBanner{font-size:20px;margin:6px 0 12px}
+#supplierList .btn{font-weight:500}
+#stockTabs{grid-template-columns:1fr 1fr;gap:9px}
+#stockTabs button{font-size:15px;margin:0;padding:12px 4px}
+#stockTabs button:nth-child(2){order:-2}
+#stockTabs button:nth-child(3){order:-1}
+#inventory.item,#home .balance,#boxDetail .balance{border-radius:16px;background:#211e1a!important;padding:18px}
+#inventory div{padding:12px 0}
+#home .amount,#boxDetail .amount{font-size:32px}
+#home .boxcard{padding:14px;border:none!important;border-radius:12px}
+#home .boxcard .fold{margin:0}
+#home .boxcard .fold summary{font-size:13px;padding-bottom:0}
+#home .boxcard .meta:empty{display:none}
+#weekStrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:14px}
+#weekStrip button{white-space:pre-line;background:transparent;color:#ddd0bc;border-radius:12px;border:none;line-height:1.6;padding:8px 0;font-size:14px}
+#weekStrip .hasNotes{box-shadow:inset 0 -2px #ddbd94}
+#weekStrip [aria-pressed=true]{color:#161310;background:#ddbd94;font-weight:bold}
+#chat #messages article{padding:14px 0}
+#chat #messages .btn{padding:8px;background:none!important;border:0;color:#ddbd94!important}
+#hub .row{align-items:center}
+#hub #metrics{background:#211e1a;padding:14px;border-radius:12px;font-size:15px}
+#hub #caption{font-size:16px}
+#hub #results>div>button.btn{font-size:13px;padding:8px}
+nav button{font-size:15px!important;padding:12px 4px!important}
+body[data-page=appHome] nav button:first-child,body[data-page=hub] nav button.active{color:#edcf9e!important;font-weight:800}
+</style><style>
+#backupOptions{display:grid}
+#backupOptions button{border:0;border-bottom:1px solid #37322d;padding:18px 0;background:none;text-align:left;color:#f4efe7;font:600 17px -apple-system,BlinkMacSystemFont,sans-serif}
+#backupOptions button::after{content:"↓";color:#ddbd94;float:right}
+#appHome .module-icon svg{width:22px;height:22px}
+#ledgerPage[data-section=debts] .stockTotal,#ledgerPage #ledgerHistory p.muted{display:none}
+#ledgerPage[data-section=sales] #records:has(#ledgerHistory:empty){display:none}
+#ledgerPage[data-section=sales] #ledgerTotals{white-space:normal}
+#ledgerPage[data-section=debts] #supplierList:empty{display:none}
+</style><style>
+#ledgerHistory,#salesPanel{white-space:normal}
+#ledgerHistory .stockRow,#salesPanel .stockRow,.delivery,.deliveryTitle,.productName{display:block;background:transparent;border:0;text-align:left;width:100%;color:#edeae5;line-height:1.45;padding:8px 0;font:400 clamp(16px,4.35vw,20px)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere;min-height:40px}
+#ledgerHistory .deliveryTitle,.productName{font-weight:750;font-size:20px;margin-top:10px}
+#ledgerHistory .stockTotal{display:block!important;border:0;padding:6px 0 12px;color:#f2e5d5;font-weight:650}
+#ledgerPage[data-section=stock] #ledgerHistory .stockRow,#ledgerHistory .paymentLine,#salesPanel .stockRow{color:#69e69c}
+#ledgerPage[data-section=stock] #ledgerHistory .outgoing{color:#ff8080;padding-left:14px}
+#ledgerHistory .paymentLine{padding-left:14px}
+#ledgerPage[data-section=sales] #ledgerTotals{display:none}
+#salesPanel h3{margin:6px 0}
+#salesPanel .fold{margin:0}
+#ledgerPage.supplierDetail:not(.writing){display:flex;flex-direction:column}
+#ledgerPage.supplierDetail #personTools{order:5}
+#ledgerPage.supplierDetail>button:first-child{align-self:flex-start}
+#ledgerPage #salesPanel .delivery,#ledgerHistory .delivery{color:#eee}
+#appHome .module-card:active,.delivery:active,.stockRow:active{background:#24211d!important}
+#ledgerPage.supplierDetail:not(.writing) #supplierList{font-size:0}
+#ledgerPage.supplierDetail #supplierList button{font-size:16px}
+#ledgerPage.supplierDetail #statement{margin-top:4px}
+#historyFilters{margin:12px 0}
+#records{display:flex;flex-direction:column}
+#records #historyFilters{order:4}
+#records #historyFilters[open]{order:-1}
+#home .boxcard,#home .balance,#boxDetail .balance,#inventory.item{background:transparent!important;border:0!important;border-radius:0;padding:12px 0;border-bottom:1px solid #302d28!important}
+#home .stats,#boxDetail .stats{display:flex;gap:14px}
+#home .stat,#boxDetail .stat{padding:0;background:transparent!important;border:0!important}
+#hub #metrics{background:transparent;padding:0}
+#salesPanel .delivery{font-size:clamp(16px,4.4vw,20px)}
+</style></head><body data-page="appHome">
+<header><strong class="brand">MAU$ch</strong><button class="btn" id="backupMenu" onclick="show('backups')">Respaldo</button></header><main>
 <section id="hub" class="hidden">
-<div class="row"><h2 id="hubTitle"></h2><button class="btn" id="manage">Catálogos</button><button class="btn" id="auditLog">Cambios</button></div>
+<div class="row"><h2 id="hubTitle"></h2><details class="fold" id="adminTools"><summary>Administrar</summary><button class="btn" id="manage">Catálogos</button><button class="btn" id="auditLog">Cambios</button></details></div>
 <div class="period"><button>Hoy</button><button>Semana</button><button>Mes</button><button>Todo</button></div>
-<div class="dates"><label>Desde<input type="date" id="startDay"></label><label>Hasta<input type="date" id="endDay"></label></div>
+<details class="fold" id="rangeOptions"><summary>Elegir otras fechas</summary><div class="dates"><label>Desde<input type="date" id="startDay"></label><label>Hasta<input type="date" id="endDay"></label></div></details>
 <select id="scope" aria-label="Tipo de reporte">
 <option value="">Resumen general</option><option value="sales">Ventas</option><option value="credit">Cuentas por cobrar</option><option value="debts">Cuentas por pagar</option><option value="stock">Stock por bodega</option><option value="cash">Caja chica</option><option value="diary">Bitácora</option></select>
 <select id="party" aria-label="Seleccionar cuenta"></select>
 <input id="findRecord" type="search" placeholder="Buscar cliente, producto, concepto…" aria-label="Buscar">
 <div id="outputTools" class="period"><button onclick="window.print()">PDF</button><button id="excel">Excel</button><button id="sendReport">Enviar</button></div>
-<div id="paper"><h3 id="caption"></h3><div id="metrics"></div><div id="results"></div></div>
+<details class="fold hidden" id="dailySummary"><summary>Resumen de hoy</summary><div id="dashboard"></div></details><div id="paper"><h3 id="caption"></h3><div id="metrics"></div><div id="results"></div></div>
 </section>
-<dialog id="correct"><form id="changeForm"><div class="row"><h2 id="changeTitle">Editar</h2><button type="button" class="btn" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="editFields"></div><button class="primary" id="saveChange">Guardar cambios</button><button class="btn danger" type="button" id="erase">Borrar</button></form></dialog><section id="appHome"><div id="dashboard"></div><h2>¿Qué quieres hacer?</h2><div class="module-grid">
-<button class="module-card" onclick="show('home')"><span class="module-icon">▣</span><span><b>Caja chica</b><small>Ingresos y gastos, por separado</small></span><span class="chevron">›</span></button>
-<button class="module-card" onclick="ledger.open('stock')"><span class="module-icon">⬡</span><span><b>Stock por bodega</b><small>Entradas, salidas y existencias</small></span><span class="chevron">›</span></button>
-<button class="module-card" onclick="ledger.open('sales')"><span class="module-icon">🛒</span><span><b>Ventas</b><small>Contado y crédito sin afectar stock</small></span><span class="chevron">›</span></button>
-<button class="module-card" onclick="ledger.open('debts')"><span class="module-icon">▤</span><span><b>Cuentas por pagar</b><small>Servicios, deudas y abonos</small></span><span class="chevron">›</span></button>
-<button class="module-card" onclick="ledger.open('diary')"><span class="module-icon">✎</span><span><b>Bitácora diaria</b><small>Anotaciones por fecha</small></span><span class="chevron">›</span></button>
+<dialog id="correct"><form id="changeForm"><div class="row"><h2 id="changeTitle">Editar</h2><button type="button" class="btn" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="editFields"></div><button class="primary" id="saveChange">Guardar cambios</button><button class="btn danger" type="button" id="erase">Borrar</button></form></dialog><section id="appHome"><div class="module-grid">
+<button class="module-card" onclick="show('home')"><span class="module-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v14H3z M3 6l14-3v3 M14 11h7v5h-7z"/></svg></span><span><b>Caja chica</b></span><span class="chevron">›</span></button>
+<button class="module-card" onclick="ledger.open('stock')"><span class="module-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-6 9 6v12H3z M7 21V11h10v10 M7 15h10"/></svg></span><span><b>Stock por bodega</b></span><span class="chevron">›</span></button>
+<button class="module-card" onclick="ledger.open('sales')"><span class="module-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h3l3 12h10l2-9H7 M10 20h.1 M18 20h.1"/></svg></span><span><b>Ventas</b></span><span class="chevron">›</span></button>
+<button class="module-card" onclick="ledger.open('debts')"><span class="module-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-4-2-3 2-3-2-4 2z M9 8h6 M9 13h4"/></svg></span><span><b>Cuentas por pagar</b></span><span class="chevron">›</span></button>
+<button class="module-card" onclick="ledger.open('diary')"><span class="module-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h15v18H5z M9 3v18 M12 8h5 M12 12h4"/></svg></span><span><b>Bitácora diaria</b></span><span class="chevron">›</span></button>
 
-</div><p class="home-note">Stock, ventas, cuentas por pagar y bitácora se guardan solo en este dispositivo.</p><button class="btn" onclick="ledger.exportData()">Exportar datos de los cuatro módulos (JSON)</button></section>
+</div></section>
 <section id="chat" class="hidden">
 <div class="bar"><button class="btn" onclick="show('appHome')">← Inicio</button><h2>Bitácora</h2><button class="btn" id="goToday">Hoy</button></div>
 <div class="bar"><button class="btn" id="prevDay" aria-label="Día anterior">‹</button><input type="date" id="chatDate" aria-label="Fecha de bitácora"><button class="btn" id="nextDay" aria-label="Día siguiente">›</button></div>
-<div class="muted" id="noteCount"></div><div id="messages" role="log"></div>
+<div id="weekStrip"></div><div class="muted" id="noteCount"></div><div id="messages" role="log"></div>
 <form id="compose"><textarea required rows="1" aria-label="Nota" placeholder="Escribe una nota…"></textarea><button class="btn" type="submit">Enviar</button></form>
 </section>
 <section id="ledgerPage" class="hidden">
 <button class="btn" onclick="show('appHome')">← Inicio</button>
-<h2 id="ledgerTitle"></h2><div class="notice">Guardado local · Sin sincronización</div>
+<h2 id="ledgerTitle"></h2>
 <div id="warehousePanel" class="hidden">
 <button class="primary" id="addWarehouse">＋ Crear bodega</button>
 <form id="warehouseForm" class="item">
@@ -125,26 +218,38 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 </form><h3>Mis bodegas</h3><div id="warehouseButtons"></div></div>
 <div id="inventory" class="item hidden"></div>
 <div id="stockTabs" class="hidden"><button id="addProduct" class="btn">＋ Agregar producto</button><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
-<div id="salesMenu" class="hidden">
-<button class="btn" id="saleProducts">＋ Agregar producto</button>
+<div id="salesMenu" class="hidden"><button class="primary" id="quickSale" onclick="document.getElementById('newRecord').click()">＋ Nueva venta</button>
+
 <button class="btn" id="saleClients">Lista de clientes</button>
-<button class="btn" id="saleDebtors">Clientes con deuda</button>
+<button class="btn" id="saleDebtors">Clientes con deuda</button><button class="btn" id="saleProducts">＋ Agregar producto</button>
 </div><div id="salesPanel" class="hidden"></div>
-<div id="personTools" class="hidden"><label><span id="personLabel"></span><select id="personFilter"></select></label><button class="btn" id="statement">Estado de cuenta del prestador</button><button class="primary" id="newRecord"></button></div>
+<div id="personTools" class="hidden"><div id="supplierList"></div><label><span id="personLabel"></span><select id="personFilter"></select></label><button class="btn" id="statement">Estado de cuenta del prestador</button><button class="primary" id="newRecord"></button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
 <div id="records"><h2 id="historyLabel">Historial</h2>
-<details id="historyFilters"><summary>Buscar o filtrar</summary><label>Filtrar por fecha<input type="date" id="ledgerDay"></label>
+<details id="historyFilters"><summary>Buscar o filtrar</summary><div id="moveFilter"></div><label>Filtrar por fecha<input type="date" id="ledgerDay"></label>
 <input type="search" aria-label="Buscar en el historial" placeholder="Buscar en el historial" id="ledgerSearch"></details>
 <p id="ledgerTotals"></p><div id="ledgerHistory"></div></div></section>
-<section id="home" class="hidden"><div class="balance"><div class="muted">TOTAL DISPONIBLE EN TODAS LAS CAJAS</div><div class="amount" id="grandTotal">$0.00</div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="allIn">$0.00</b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="allOut">$0.00</b></div></div></div><div class="row"><h2>Mis cajas</h2><button class="btn" onclick="newBox()">＋ Nueva caja</button></div><div id="boxes"></div><h2>Movimientos recientes</h2><div id="recent"></div></section>
+<section id="home" class="hidden"><div class="row"><h2>Caja chica</h2><button class="btn" onclick="show('reports')">Reporte</button></div><div class="balance"><div class="muted">Disponible</div><div class="amount" id="grandTotal">$0.00</div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="allIn">$0.00</b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="allOut">$0.00</b></div></div></div><div class="row"><h2>Mis cajas</h2><button class="btn" onclick="newBox()">＋ Nueva caja</button></div><div id="boxes"></div><details class="fold"><summary>Movimientos recientes</summary><div id="recent"></div></details></section>
 <section id="boxDetail" class="hidden"><div class="row"><button class="btn" onclick="show('home')">← Caja chica</button><button class="btn" onclick="editBox()">Editar caja</button></div><div class="balance"><div class="muted" id="boxName"></div><div class="amount" id="boxBalance"></div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="boxIn"></b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="boxOut"></b></div></div></div><div class="actions" id="boxActions"><button class="action in" onclick="openMovement('entrada')">＋ Entrada adicional</button><button class="action out" onclick="openMovement('salida')">－ Registrar gasto</button></div><div class="notice" id="boxClosedNotice"></div><div class="row"><h2>Historial de esta caja</h2><button class="btn" onclick="receiptForBox()">Recibo</button></div><div id="boxMoves"></div><h2 id="boxReceiptTitle">Comprobantes de esta caja</h2><div class="notice">Fotos guardadas junto a sus movimientos.</div><div id="boxReceipts" class="receipt-grid"></div></section>
 <section id="form" class="hidden"><div class="row"><h2 id="formTitle">Nuevo movimiento</h2><button class="btn" onclick="show(currentBox?'boxDetail':'home')">Cerrar</button></div><form id="moveForm"><input type="hidden" id="moveId"><input type="hidden" id="moveBox"><input type="hidden" id="moveKind"><div class="notice" id="moveLockNotice"></div><label>Importe (MXN)</label><input id="amount" inputmode="decimal" placeholder="1,000.00" required><label>Fecha</label><input id="date" type="date" required><label>Concepto</label><input id="concept" maxlength="120" required placeholder="Concepto del movimiento"><label>Nota (opcional)</label><textarea id="note"></textarea><label>Comprobante (opcional)</label><button id="takePhoto" class="btn" type="button" onclick="document.getElementById('photo').click()">📷 Tomar foto</button><input id="photo" type="file" accept="image/*" capture="environment" hidden><div id="photoPreview"></div><button class="primary">Guardar movimiento</button></form></section>
 <section id="boxForm" class="hidden"><div class="row"><h2 id="boxFormTitle">Nueva caja</h2><button class="btn" onclick="show('home')">Cerrar</button></div><form id="newBoxForm"><input type="hidden" id="boxId"><label>Nombre de la caja</label><input id="newBoxName" required maxlength="70" placeholder="Ej. Gastos de obra"><label>Concepto / responsable (opcional)</label><input id="newBoxNote" maxlength="120" placeholder="Ej. Fondo para compras"><label>Fondo inicial (MXN)</label><input id="opening" inputmode="decimal" required placeholder="10,000.00"><label>Fecha de apertura</label><input id="openingDate" type="date" required><button class="primary">Guardar caja</button></form></section>
 <section id="reports" class="hidden"><h2>Reporte de caja chica</h2><p class="notice">La caja chica se mantiene independiente de ventas e inventario.</p><button class="primary" onclick="generalReceipt()">Compartir reporte general</button><div class="total" id="generalSummary"></div><div class="row"><h2>Detalle por caja</h2><button class="btn" onclick="generalReceipt()">Recibo general</button></div><div id="generalBoxes"></div></section>
 <section id="posApp" class="hidden"><iframe id="posFrame" title="Ventas e inventario MAU$" loading="lazy"></iframe></section>
-<section id="receiptView" class="hidden"><div class="row no-print"><button class="btn" onclick="show(document.getElementById('receiptView').dataset.origin==='hub'?'hub':document.getElementById('receiptView').dataset.origin==='ledger'?'ledgerPage':currentBox?'boxDetail':'reports')">← Regresar</button><button id="sendSale" class="btn" onclick="shareReceiptImage()">Enviar</button><button id="printReceipt" class="btn" onclick="window.print()">Imprimir / PDF</button></div><div id="receiptContent" class="receipt"></div><div class="actions no-print"><button class="btn" onclick="shareReceiptImage()">Compartir recibo como imagen</button><button class="btn" onclick="copyReceipt()">Copiar texto</button><button class="btn" onclick="saveReceiptText()">Descargar TXT</button></div></section><section id="settings" class="hidden"><div class="row settings-heading"><h2>Cuenta y sincronización</h2><button class="btn" type="button" onclick="show('appHome')">← Inicio</button></div><p class="notice">Vincula tu cuenta existente una sola vez o crea un ID. Después, inicia con el mismo ID y contraseña en Mac y iPhone.</p><div class="item"><div id="authStatus" class="notice">Usa tu ID y contraseña para sincronizar.</div><form id="authForm"><label>ID de MAU$</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" required placeholder="Tu ID"><label>Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="Mínimo 12 caracteres"><button class="primary">Iniciar sesión</button><div class="row"><button class="btn" type="button" onclick="showAuthPanel('register')">Crear cuenta</button><button class="btn" type="button" onclick="showAuthPanel('recover')">Recuperar contraseña</button></div><button class="small" type="button" onclick="showAuthPanel('legacy')">Vincular cuenta existente</button></form><form id="registerPanel" class="hidden"><h3>Crear cuenta</h3><label>Elige tu ID</label><input id="registerUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="registerPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><p class="notice">Al crear la cuenta aparecerá un código de recuperación. Guárdalo fuera de la app.</p><button class="primary">Crear cuenta</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="recoverPanel" class="hidden"><h3>Recuperar cuenta</h3><label>ID de MAU$</label><input id="recoverUsername" autocomplete="username" required><label>Código de recuperación</label><input id="recoveryCode" autocomplete="one-time-code" required><label>Nueva contraseña</label><input id="recoverPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Cambiar contraseña</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="legacyPanel" class="hidden"><h3>Vincular cuenta existente</h3><p class="notice">El correo solo confirma una vez que esta cuenta es tuya. Después sincronizas Mac y iPhone con tu ID y contraseña.</p><label>Correo de la cuenta actual</label><input id="legacyEmail" type="email" autocomplete="email" required><button class="primary">Enviar enlace para vincular</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="linkPanel" class="hidden"><h3>Termina de configurar tu cuenta</h3><p class="notice">Estás conectado a tu cuenta actual. Elige un ID y una contraseña; tus datos seguirán ligados a esta misma cuenta.</p><label>Elige tu ID</label><input id="linkUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="linkPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Guardar ID y contraseña</button></form><button class="btn hidden" id="signOutBtn" onclick="signOut()">Cerrar sesión</button><p class="notice">Las cajas y movimientos se autorizan con tu cuenta. En iPhone y Mac, inicia con el mismo ID para sincronizarlos.</p><div id="syncStatus" class="notice"></div><button class="btn" id="syncBtn" onclick="syncNow()" disabled>Sincronizar ahora</button><label><input id="approveInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo incluir las cajas de este dispositivo</label><h3>Ventas e inventario anteriores</h3><div id="posSyncStatus" class="notice">Solo corresponde a la versión anterior.</div><button class="btn" type="button" onclick="syncPOSNow({manual:true})">Sincronizar ventas e inventario</button><label><input id="approvePOSInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo elegir la copia para ventas e inventario</label></div><h2>Respaldo y datos</h2><p class="notice">Las cajas, movimientos y comprobantes se guardan primero en este dispositivo. Descarga respaldos y guárdalos en Archivos o iCloud Drive.</p><button class="primary" onclick="backup()">Descargar respaldo completo JSON</button><label class="btn" style="display:block;text-align:center;margin-top:12px">Restaurar respaldo JSON<input type="file" accept="application/json" onchange="restore(event)"></label><p class="notice">No borres los datos del sitio. La actualización conserva la base local existente y asigna los movimientos anteriores a una caja llamada Caja inicial. Se permiten saldos negativos y los gastos e ingresos se registran desde botones independientes.</p></section><dialog id="recoveryDialog" class="photo-modal"><h2>Guarda tu código de recuperación</h2><p class="notice">Solo se muestra ahora. Anótalo en un lugar seguro; permite cambiar la contraseña si la olvidas.</p><div id="recoveryCodeDisplay" style="font-family:ui-monospace,monospace;font-size:18px;overflow-wrap:anywhere;padding:14px;background:var(--bg);border-radius:10px"></div><button class="btn" type="button" onclick="copyRecoveryCode()">Copiar código</button><button class="primary" type="button" onclick="document.getElementById('recoveryDialog').close()">Ya lo guardé</button></dialog>
-</main><dialog id="photoModal" class="photo-modal" onclick="if(event.target===this)this.close()"><img id="photoModalImage" alt="Comprobante de la caja"><button class="btn" onclick="document.getElementById('photoModal').close()">Cerrar</button></dialog><nav><button onclick="show('appHome',this)">⌂<br>Inicio</button><button onclick="ledger.hub()">☷<br>Historial</button><button onclick="ledger.hub(true)">▤<br>Reportes</button><button onclick="cajaReports(this)">▣<br>Rep. caja</button></nav><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+<section id="receiptView" class="hidden"><div class="row no-print"><button class="btn" onclick="show(document.getElementById('receiptView').dataset.origin==='hub'?'hub':document.getElementById('receiptView').dataset.origin==='ledger'?'ledgerPage':currentBox?'boxDetail':'reports')">← Regresar</button><button id="sendSale" class="btn" onclick="shareReceiptImage()">Enviar</button></div><div id="receiptContent" class="receipt"></div></section><section id="backups" class="hidden">
+<button class="btn" onclick="show('appHome')">← Inicio</button>
+<h2>Respaldo</h2><p class="muted">Elige qué guardar en un archivo JSON de este dispositivo.</p>
+<div id="backupOptions">
+<button onclick="ledger.saveModule('cash')">Caja chica</button>
+<button onclick="ledger.saveModule('stock')">Stock por bodega</button>
+<button onclick="ledger.saveModule('sales')">Ventas</button>
+<button onclick="ledger.saveModule('debts')">Cuentas por pagar</button>
+<button onclick="ledger.saveModule('diary')">Bitácora diaria</button>
+</div>
+<p id="backupMessage" role="status"></p>
+<details class="fold"><summary>Más opciones</summary><button class="btn" onclick="show('settings')">Cuenta y sincronización</button></details>
+</section><section id="settings" class="hidden"><div id="today" class="muted"></div><p class="notice" id="syncIndicator"></p><div class="row settings-heading"><h2>Cuenta y sincronización</h2><button class="btn" type="button" onclick="show('appHome')">← Inicio</button></div><p class="notice">Vincula tu cuenta existente una sola vez o crea un ID. Después, inicia con el mismo ID y contraseña en Mac y iPhone.</p><div class="item"><div id="authStatus" class="notice">Usa tu ID y contraseña para sincronizar.</div><form id="authForm"><label>ID de MAU$</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" required placeholder="Tu ID"><label>Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="Mínimo 12 caracteres"><button class="primary">Iniciar sesión</button><div class="row"><button class="btn" type="button" onclick="showAuthPanel('register')">Crear cuenta</button><button class="btn" type="button" onclick="showAuthPanel('recover')">Recuperar contraseña</button></div><button class="small" type="button" onclick="showAuthPanel('legacy')">Vincular cuenta existente</button></form><form id="registerPanel" class="hidden"><h3>Crear cuenta</h3><label>Elige tu ID</label><input id="registerUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="registerPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><p class="notice">Al crear la cuenta aparecerá un código de recuperación. Guárdalo fuera de la app.</p><button class="primary">Crear cuenta</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="recoverPanel" class="hidden"><h3>Recuperar cuenta</h3><label>ID de MAU$</label><input id="recoverUsername" autocomplete="username" required><label>Código de recuperación</label><input id="recoveryCode" autocomplete="one-time-code" required><label>Nueva contraseña</label><input id="recoverPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Cambiar contraseña</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="legacyPanel" class="hidden"><h3>Vincular cuenta existente</h3><p class="notice">El correo solo confirma una vez que esta cuenta es tuya. Después sincronizas Mac y iPhone con tu ID y contraseña.</p><label>Correo de la cuenta actual</label><input id="legacyEmail" type="email" autocomplete="email" required><button class="primary">Enviar enlace para vincular</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="linkPanel" class="hidden"><h3>Termina de configurar tu cuenta</h3><p class="notice">Estás conectado a tu cuenta actual. Elige un ID y una contraseña; tus datos seguirán ligados a esta misma cuenta.</p><label>Elige tu ID</label><input id="linkUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="linkPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Guardar ID y contraseña</button></form><button class="btn hidden" id="signOutBtn" onclick="signOut()">Cerrar sesión</button><p class="notice">Las cajas y movimientos se autorizan con tu cuenta. En iPhone y Mac, inicia con el mismo ID para sincronizarlos.</p><div id="syncStatus" class="notice"></div><button class="btn" id="syncBtn" onclick="syncNow()" disabled>Sincronizar ahora</button><label><input id="approveInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo incluir las cajas de este dispositivo</label><h3>Ventas e inventario anteriores</h3><div id="posSyncStatus" class="notice">Solo corresponde a la versión anterior.</div><button class="btn" type="button" onclick="syncPOSNow({manual:true})">Sincronizar ventas e inventario</button><label><input id="approvePOSInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo elegir la copia para ventas e inventario</label></div><h2>Respaldo y datos</h2><p class="notice">Las cajas, movimientos y comprobantes se guardan primero en este dispositivo. Descarga respaldos y guárdalos en Archivos o iCloud Drive.</p><button class="primary" onclick="backup()">Descargar respaldo completo JSON</button><label class="btn" style="display:block;text-align:center;margin-top:12px">Restaurar respaldo JSON<input type="file" accept="application/json" onchange="restore(event)"></label><p class="notice">No borres los datos del sitio. La actualización conserva la base local existente y asigna los movimientos anteriores a una caja llamada Caja inicial. Se permiten saldos negativos y los gastos e ingresos se registran desde botones independientes.</p></section><dialog id="recoveryDialog" class="photo-modal"><h2>Guarda tu código de recuperación</h2><p class="notice">Solo se muestra ahora. Anótalo en un lugar seguro; permite cambiar la contraseña si la olvidas.</p><div id="recoveryCodeDisplay" style="font-family:ui-monospace,monospace;font-size:18px;overflow-wrap:anywhere;padding:14px;background:var(--bg);border-radius:10px"></div><button class="btn" type="button" onclick="copyRecoveryCode()">Copiar código</button><button class="primary" type="button" onclick="document.getElementById('recoveryDialog').close()">Ya lo guardé</button></dialog>
+</main><dialog id="photoModal" class="photo-modal" onclick="if(event.target===this)this.close()"><img id="photoModalImage" alt="Comprobante de la caja"><button class="btn" onclick="document.getElementById('photoModal').close()">Cerrar</button></dialog><nav><button onclick="show('appHome')">Inicio</button><button onclick="ledger.hub()">Historial</button><button onclick="ledger.hub(true)">Reportes</button></nav><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 
 <script>const SUPABASE_URL='https://raaepyxmeihvnqzuevyr.supabase.co',SUPABASE_KEY='sb_publishable_J2ndyfne34VbKLSjdfVyNw_pQKN-2Tc',sbClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY),DB='maus-local-v1',DEFAULT_BOX='caja-inicial';let db,boxes=[],items=[],currentBox=null,photoData=null,lastReceipt='',authUser=null,authIdentity=null,dbReady=false,deviceLinked=false,syncingPromise=null,syncTimer=null,realtimeChannel=null,activeAuthId=null,applyingRemote=false,galleryItems=[];const money=n=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(n)||0);const today=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};const uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 function openDB(){return new Promise((resolve,reject)=>{let q=indexedDB.open(DB,2);q.onupgradeneeded=()=>{let d=q.result;if(!d.objectStoreNames.contains('boxes'))d.createObjectStore('boxes',{keyPath:'id'});if(!d.objectStoreNames.contains('moves'))d.createObjectStore('moves',{keyPath:'id'});let ms=q.transaction.objectStore('moves'),c=ms.openCursor();c.onsuccess=()=>{let cur=c.result;if(cur){let v=cur.value;if(!v.boxId){v.boxId=DEFAULT_BOX;cur.update(v)}cur.continue()}}};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});}
@@ -225,7 +330,7 @@ async function load(){db=await openDB();boxes=await all('boxes');items=await all
 document.addEventListener('online',()=>{if(authUser&&authIdentity?.linked){syncNow({quiet:true});syncPOSNow({quiet:true})}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authUser&&authIdentity?.linked){syncNow({quiet:true});syncPOSNow({quiet:true})}});
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function fmt(d){return new Date(d+'T12:00:00').toLocaleDateString('es-MX')}function boxMoves(id){return items.filter(x=>x.boxId===id&&!x.deletedAt)}function sums(id){let a=boxMoves(id),inc=a.filter(x=>x.kind==='entrada').reduce((s,x)=>s+x.amount,0),out=a.filter(x=>x.kind==='salida').reduce((s,x)=>s+x.amount,0),b=boxes.find(z=>z.id===id);return{inc:inc+(b?.opening||0),out,balance:(b?.opening||0)+inc-out,activityIn:inc}}
-function renderHome(){ledger.dashboard();let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'Caja independiente')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00'}</div>`}<button class="closebox danger" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
+function renderHome(){ledger.dashboard();let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><details class="fold" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()"><summary>Opciones de caja</summary><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00'}</div>`}<button class="closebox danger" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></details></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
 function shortDay(date){const [y,m,d]=date.split('-');return d+'/'+m+'/'+y.slice(-2)}
 function moveCard(x){
   const b=boxes.find(z=>z.id===x.boxId), incoming=x.kind==='entrada'
@@ -233,7 +338,7 @@ function moveCard(x){
   <div class="item">${x.note?'<div class="meta">'+esc(x.note)+'</div>':''}<button onclick="editMove('${x.id}')">Editar</button><button class="danger" onclick="deleteMove('${x.id}')">Borrar</button></div></details>`
 }
 let posFrameReady=false,posRequestedAction=null;
-function show(id,btn){delete document.getElementById('receiptView').dataset.origin;['hub','chat','ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
+function show(id,btn){document.body.dataset.page=id;delete document.getElementById('receiptView').dataset.origin;['backups','hub','chat','ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
 function openPOS(screen='sales'){show('posApp');const frame=document.getElementById('posFrame');posRequestedAction={type:'maus-navigate',screen};if(!frame.dataset.started){frame.dataset.started='true';frame.onload=()=>{posFrameReady=true;sendPOSAction()};frame.src='./pos/index.html'}else sendPOSAction()}
 function openPOSReport(report,btn){posRequestedAction={type:'maus-report',report};openPOSFrameForReport();if(btn){document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active')}}
 function openPOSFrameForReport(){show('posApp');const frame=document.getElementById('posFrame');if(!frame.dataset.started){frame.dataset.started='true';frame.onload=()=>{posFrameReady=true;sendPOSAction()};frame.src='./pos/index.html'}else sendPOSAction()}
@@ -282,7 +387,7 @@ function renderReports(){let visibleBoxes=boxes.filter(b=>!b.deletedAt),inc=visi
 function receiptHTML(title,sub,arr,opening){let inc=arr.filter(x=>x.kind==='entrada').reduce((s,x)=>s+x.amount,0)+opening,out=arr.filter(x=>x.kind==='salida').reduce((s,x)=>s+x.amount,0),html=`<h2>MAU$</h2><div class="center">COMPROBANTE DE CAJA</div><hr><b>${esc(title)}</b><div>${esc(sub)}</div><hr><div class="rline"><span>Fondo inicial</span><b>${money(opening)}</b></div>`;arr.forEach(x=>html+=`<div style="margin:10px 0"><b>${esc(x.concept)}</b><div class="rline"><span>${fmt(x.date)} · ${x.kind==='entrada'?'Entrada':'Salida'}</span><b>${x.kind==='entrada'?'+':'−'}${money(x.amount)}</b></div>${x.note?`<small>${esc(x.note)}</small>`:''}</div>`);return html+`<hr><div class="rline"><span>Entradas (incluye fondo)</span><b>${money(inc)}</b></div><div class="rline"><span>Salidas</span><b>${money(out)}</b></div><div class="rline"><b>SALDO DISPONIBLE</b><b>${money(inc-out)}</b></div><hr><div class="center">Gracias · ${new Date().toLocaleString('es-MX')}</div>`}
 function receiptForBox(){let b=boxes.find(x=>x.id===currentBox);if(!b)return;lastReceipt=receiptHTML(b.name,'Detalle individual',boxMoves(b.id),b.opening);document.getElementById('receiptContent').innerHTML=lastReceipt;show('receiptView')}
 function generalReceipt(){let activeBoxes=boxes.filter(b=>!b.deletedAt),activeBoxIds=new Set(activeBoxes.map(b=>b.id)),arr=items.filter(x=>!x.deletedAt&&activeBoxIds.has(x.boxId)),opening=activeBoxes.reduce((s,b)=>s+(Number(b.opening)||0),0);lastReceipt=receiptHTML('REPORTE GENERAL',activeBoxes.length+' cajas',arr,opening);document.getElementById('receiptContent').innerHTML=lastReceipt;currentBox=null;show('receiptView')}
-async function shareReceiptImage(){const node=document.getElementById('receiptContent');const saleReceipt=!!node.querySelector('.receiptClient');const lines=node.innerText.split('\n').map(x=>x.trim()).filter(Boolean);const width=900,pad=48,lineH=38;const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');let y=pad;ctx.font='24px -apple-system,BlinkMacSystemFont,sans-serif';const wrapped=[];for(let i=0;i<lines.length;i++){const first=i===0||(saleReceipt&&i===1);let words=lines[i].split(' '),part='';ctx.font=(first?'bold 34px':'24px')+' -apple-system,BlinkMacSystemFont,sans-serif';for(const word of words){const test=part?part+' '+word:word;if(ctx.measureText(test).width>width-pad*2&&part){wrapped.push({text:part,first});part=word;}else part=test;}if(part)wrapped.push({text:part,first});}canvas.width=width*2;canvas.height=(pad*2+wrapped.length*lineH+20)*2;const c=canvas.getContext('2d');c.scale(2,2);c.fillStyle='#fff';c.fillRect(0,0,width,canvas.height/2);c.fillStyle='#111';c.textBaseline='top';wrapped.forEach((line,i)=>{c.font=(line.first?'bold 34px':'24px')+' -apple-system,BlinkMacSystemFont,sans-serif';c.fillText(line.text,pad,pad+i*lineH,width-2*pad);});const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob){alert('No se pudo crear la imagen del recibo.');return;}const file=new File([blob],'MAU$-recibo.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Recibo MAU$',text:saleReceipt?'Recibo MAU$':'Recibo de caja'});}catch(e){if(e.name!=='AbortError')alert('No se pudo abrir el menú para compartir.');}}else{download(blob,'MAU$-recibo.png');alert('La imagen se descargó. Ábrela desde Archivos para compartirla.');}}
+async function shareReceiptImage(){const node=document.getElementById('receiptContent');const saleReceipt=!!node.querySelector('.receiptClient');const lines=node.innerText.split('\n').map(x=>x.trim()).filter(Boolean);const width=900,pad=48,lineH=38;const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');let y=pad;ctx.font='24px -apple-system,BlinkMacSystemFont,sans-serif';const wrapped=[];for(let i=0;i<lines.length;i++){const first=i===0||(saleReceipt&&i===1);let words=lines[i].split(' '),part='';ctx.font=(first?'bold 34px':'24px')+' -apple-system,BlinkMacSystemFont,sans-serif';for(const word of words){const test=part?part+' '+word:word;if(ctx.measureText(test).width>width-pad*2&&part){wrapped.push({text:part,first});part=word;}else part=test;}if(part)wrapped.push({text:part,first});}canvas.width=width*2;canvas.height=(pad*2+wrapped.length*lineH+20)*2;const c=canvas.getContext('2d');c.scale(2,2);c.fillStyle='#fff';c.fillRect(0,0,width,canvas.height/2);c.fillStyle='#111';c.textBaseline='top';wrapped.forEach((line,i)=>{c.font=(line.first?'bold 34px':'24px')+' -apple-system,BlinkMacSystemFont,sans-serif';c.fillText(line.text,pad,pad+i*lineH,width-2*pad);});const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob){alert('No se pudo crear la imagen del recibo.');return;}const file=new File([blob],'MAU$-recibo.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Recibo MAU$',text:'Comprobante'});}catch(e){if(e.name!=='AbortError')alert('No se pudo abrir el menú para compartir.');}}else{download(blob,'MAU$-recibo.png');alert('La imagen se descargó. Ábrela desde Archivos para compartirla.');}}
 function copyReceipt(){let t=document.getElementById('receiptContent').innerText;navigator.clipboard?.writeText(t).then(()=>alert('Recibo copiado.')).catch(()=>alert('No se pudo copiar; usa Imprimir / PDF.'))}function saveReceiptText(){let blob=new Blob([document.getElementById('receiptContent').innerText],{type:'text/plain;charset=utf-8'});download(blob,'MAU$-recibo.txt')}function download(blob,name){let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2500)}
 async function backup(){
 try{
@@ -376,7 +481,19 @@ const ledger = (() => {
   function displayDay(day){
     dateBox.value=day||today()
     const list=el('messages')
-    const notes=read().filter(r=>r.kind==='diary'&&r.date===dateBox.value)
+    const diary=read().filter(r=>r.kind==='diary')
+    const notes=diary.filter(r=>r.date===dateBox.value)
+    const strip=el('weekStrip')
+    strip.replaceChildren()
+    const d=new Date(dateBox.value+'T12:00:00Z')
+    d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7)
+    for(const letter of 'LMXJVSD'){
+      const iso=d.toISOString().slice(0,10)
+      const b=action(strip,letter+'\n'+d.getUTCDate(),()=>displayDay(iso),'')
+      b.setAttribute('aria-pressed',iso===dateBox.value)
+      if(diary.some(x=>x.date===iso))b.className='hasNotes'
+      d.setUTCDate(d.getUTCDate()+1)
+    }
     list.textContent=notes.length?'':'Sin notas este día. Escribe la primera abajo.'
     for(const r of notes){
       const bubble=document.createElement('article'), time=document.createElement('time')
@@ -429,13 +546,14 @@ const ledger = (() => {
     back.onclick=()=>mode?open('stock',name):name?open('stock'):show('appHome')
     if(!name)return chooseWarehouse()
     rows=currentRows()
-    el('ledgerTitle').textContent=name
+    el('ledgerTitle').textContent=mode==='Historial'?'STOCK '+name.toLocaleUpperCase('es'):name
+    el('inventory').classList.toggle('hidden',mode==='Historial')
     const totals=balances(rows)
     const products=productList(name)
     for(const key of products.keys())if(!totals.has(key))totals.set(key,0)
     const fmtQty=n=>(n/1000).toLocaleString('es-MX')
     const lines=Array.from(products,([key,p])=>'<div><span>'+esc(p)+'</span><b>'+fmtQty(totals.get(key))+'</b></div>')
-    el('inventory').innerHTML='<strong>Existencias actuales</strong>'+lines.join('')+
+    el('inventory').innerHTML='<strong>Existencias</strong>'+lines.join('')+
       '<div><span>Total</span><span>'+fmtQty([...totals.values()].reduce((a,b)=>a+b,0))+'</span></div>'
     const actions=el('stockTabs').children
     ;['Producto','Entrada','Salida','Historial'].forEach((action,i)=>actions[i].onclick=()=>open('stock',name,action))
@@ -494,7 +612,8 @@ const ledger = (() => {
       const button=document.createElement('button')
       button.type='button'
       button.className='btn'
-      button.textContent=name
+      const stockRows=read().filter(x=>x.kind==='stock'&&norm(x.warehouse)===norm(name))
+      button.textContent=name+' · '+(sumOf(stockRows,value)/1000).toLocaleString('es-MX')+' uds.'
       button.onclick=()=>open('stock',name)
       picker.append(button)
     }
@@ -547,6 +666,7 @@ const ledger = (() => {
   }
   function salesPage(title,backLabel='Ventas',goBack=()=>open('sales')){
     for(const id of ['personTools','salesMenu','ledgerForm','records'])el(id).classList.add('hidden')
+    el('ledgerPage').classList.remove('writing')
     const panel=el('salesPanel'),back=el('ledgerPage').firstElementChild
     panel.replaceChildren()
     panel.classList.remove('hidden')
@@ -610,16 +730,39 @@ const ledger = (() => {
     }
     panel.append(sum?'Total por cobrar · '+money(sum/100):'No hay clientes con deuda.')
   }
+  const numberText=n=>Number(n).toLocaleString('es-MX',{maximumFractionDigits:3})
+  function deliveries(panel,data){
+    for(const r of data){
+      const unit=Number(r.price)%1000===0?numberText(r.price/1000)+'k':numberText(r.price)
+      const description=numberText(r.qty)+' '+r.product+' a '+unit+' = '+numberText(value(r)/100)+' '+shortDay(r.date)
+      const b=action(panel,description,()=>receipt(r),'delivery')
+      b.setAttribute('aria-label',description+' · '+r.payment)
+    }
+  }
   function accountView(name,fromDebt){
     const id=norm(name),account=creditBook().get(id)||{balance:0,history:[]}
-    const panel=salesPage(name,fromDebt?'Clientes con deuda':'Lista de clientes',fromDebt?debtors:()=>directory('client'))
+    const panel=salesPage('ENTREGAS A '+name.toLocaleUpperCase('es'),fromDebt?'Clientes con deuda':'Lista de clientes',fromDebt?debtors:()=>directory('client'))
     const balance=document.createElement('h3')
     balance.textContent='Saldo pendiente · '+money(account.balance/100)
-    panel.append(balance)
     const purchases=read().filter(r=>r.kind==='sales'&&norm(r.client)===id)
     const purchased=sumOf(purchases,value)
-    panel.append('Compras '+mx(purchased)+' · Pagado '+mx(purchased-account.balance))
-    action(panel,'Estado de cuenta · Compartir',()=>hub(true,'credit',id))
+    const lines=document.createElement('div')
+    panel.append(lines)
+    deliveries(lines,purchases)
+    const payments=account.history.filter(r=>r.kind==='collection')
+    if(payments.length){
+      const heading=document.createElement('strong')
+      heading.textContent='Abonos'
+      panel.append(heading)
+      for(const r of payments)action(panel,'− '+numberText(r.amount)+(r.note?' '+r.note:'')+' '+shortDay(r.date),()=>receipt(r),'stockRow')
+    }
+    panel.append(balance)
+    const accountTotals=document.createElement('details')
+    accountTotals.className='fold'
+    accountTotals.innerHTML='<summary>Ver totales</summary>'
+    accountTotals.append('Compras '+mx(purchased)+' · Pagado '+mx(purchased-account.balance))
+    panel.append(accountTotals)
+    action(accountTotals,'Estado de cuenta · Compartir',()=>hub(true,'credit',id))
     if(account.balance>0){
       const form=document.createElement('form')
       form.className='hidden'
@@ -644,21 +787,18 @@ const ledger = (() => {
     action(panel,'Ver ventas de este cliente',()=>open('sales',id))
     const loans=account.history.filter(r=>r.kind==='sales')
     const paidIn=sumOf(account.history.filter(r=>r.kind==='collection'),r=>cents(r.amount))
-    panel.append('Créditos ('+loans.length+') · '+mx(sumOf(loans,value))+'  /  Abonos · '+mx(paidIn))
-    panel.append('Historial de crédito y abonos')
-    if(!account.history.length)panel.append('Sin movimientos de crédito.')
-    let running=0
-    for(const r of account.history){
-      const paid=r.kind==='collection',delta=paid?-cents(r.amount):value(r)
-      running+=delta
-      action(panel,shortDay(r.date)+' · '+(paid?'Abono −':'Crédito +')+money(Math.abs(delta)/100)+(paid?'':' · '+r.product)+' · Saldo '+money(running/100),()=>receipt(r),paid?'stockRow':'stockRow outgoing')
-    }
+    accountTotals.append(document.createElement('br'),'Créditos ('+loans.length+') · '+mx(sumOf(loans,value))+'  /  Abonos · '+mx(paidIn))
+    action(accountTotals,'Historial de crédito y abonos',()=>hub(false,'credit',id))
   }
   el('saleProducts').onclick=()=>directory('product',true)
   el('saleClients').onclick=()=>directory('client')
   el('saleDebtors').onclick=debtors
   function open(next,name='',mode=''){
     catalogMode=false
+    el('ledgerPage').dataset.section=next
+    el('ledgerPage').classList.remove('supplierDetail')
+    el('ledgerPage').classList.remove('writing')
+    el('supplierList').replaceChildren()
     if(next==='diary'){
       show('chat')
       window.scrollTo(0,0)
@@ -671,6 +811,8 @@ const ledger = (() => {
     window.scrollTo(0,0)
     el('ledgerTitle').textContent=titles[kind]
     el('personTools').classList.toggle('hidden',kind==='stock')
+    el('moveFilter').append(el('personFilter').parentElement)
+    el('moveFilter').classList.toggle('hidden',kind==='stock')
     if(kind==='stock')return stockView(name,mode)
     const back=el('ledgerPage').firstElementChild
     back.textContent='← Inicio'
@@ -700,24 +842,53 @@ const ledger = (() => {
     filter.replaceChildren(new Option(sales?'Todos los clientes':'Todos los prestadores',''))
     for(const [id,label] of people)filter.add(new Option(label,id))
     if(people.has(name))filter.value=name
-    const title=sales?'＋ Nueva venta':'＋ Registrar deuda o abono'
+    if(!sales){
+      const balancesByName=balances(rows)
+      const suppliers=el('supplierList')
+      if(!name){
+        const amount=sumOf(rows,payable)
+        const banner=document.createElement('div')
+        banner.className='dueBanner'
+        banner.textContent='Por pagar · '+mx(amount)
+        suppliers.append(banner)
+        for(const [id,label] of people){
+          const due=balancesByName.get(JSON.stringify([id]))||0
+          action(suppliers,label+'   ·   '+mx(due)+'   ›',()=>open('debts',id),'btn')
+        }
+      }else{
+        back.textContent='← Prestadores'
+        back.onclick=()=>open('debts')
+        el('ledgerTitle').textContent=people.get(name)||'Prestador'
+        suppliers.textContent='Saldo pendiente · '+mx(balancesByName.get(JSON.stringify([name]))||0)
+        action(suppliers,'Registrar abono',()=>{
+          if(form.classList.contains('hidden'))add.click()
+          form.elements.namedItem('type').value='Abono'
+        },'btn')
+      }
+      el('ledgerPage').classList.toggle('supplierDetail',!!name)
+    }
+    const title=sales?'＋ Nueva venta':'＋ Registrar deuda'
     add.textContent=title
     form.classList.add('hidden')
     add.onclick=()=>{
       const closed=form.classList.toggle('hidden')
-      add.textContent=closed?title:'Cerrar formulario'
+      add.textContent=closed?title:'Cancelar'
+      el('ledgerPage').classList.toggle('writing',!closed)
+      if(!closed)window.scrollTo(0,0)
       if(!closed&&filter.value)form.elements.namedItem(key).value=people.get(filter.value)
+      if(!sales&&!closed)form.elements.namedItem('type').value='Deuda'
       preview()
     }
     el('statement').classList.toggle('hidden',sales)
     el('statement').onclick=()=>hub(true,'debts',filter.value)
     filter.onchange=()=>{
+      if(!sales)return open('debts',filter.value)
       form.elements.namedItem(key).value=people.get(filter.value)||''
       preview()
       render()
     }
     form.querySelector('button').textContent=sales?'Guardar venta':'Guardar movimiento'
-    el('historyLabel').textContent='Historial'
+    el('historyLabel').textContent=sales?'Ventas':'Movimientos'
     el('historyFilters').open=false
     el('ledgerSearch').value=''
     el('ledgerDay').value=kind==='diary'?today():''
@@ -769,8 +940,8 @@ const ledger = (() => {
   }
   function receipt(r){
     const node=el('receiptContent')
-    node.innerHTML='<h2>MAU$ · '+titles[r.kind]+'</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(detail(r))+'</div><p>Folio '+esc(r.id)+'</p>'
-    if(['sales','collection'].includes(r.kind)){
+    node.innerHTML='<h2>MAU$ · '+titles[r.kind]+'</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(detail(r))+'</div>'
+    if(r.client){
       node.innerHTML='<h2>MAU$ · '+titles[r.kind]+'</h2><div class="receiptClient">Cliente · '+esc(r.client)+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(detail(r,true))+'</div>'
     }
     if(r.kind==='collection'||r.kind==='sales'&&r.payment==='Crédito'){
@@ -802,66 +973,60 @@ const ledger = (() => {
       summary=[...names].map(([k,name])=>name+' · '+money(totals.get(k)/100)).join('\n')
       if(summary) summary='Saldos actuales (todas las fechas)\n'+summary
     }
-    el('ledgerTotals').textContent=summary
+    el('ledgerTotals').textContent=kind==='sales'?summary.replace('\n','   /   '):summary
     const list=el('ledgerHistory')
-    list.textContent=filtered.length?'':'Sin registros para esta selección.'
+    list.textContent=filtered.length||(!rows.length&&kind==='sales')?'':'Sin registros para esta selección.'
+    if(!filtered.length)return
+    function subtotal(text){
+      const total=document.createElement('div')
+      total.className='stockTotal'
+      total.textContent=text
+      list.append(total)
+    }
     if(kind==='stock'){
-      let net=0
-      const running=new Map(),left=new Map()
-      for(const r of rows){const k=group(r);running.set(k,(running.get(k)||0)+value(r));left.set(r,running.get(k)/1000)}
+      const groups=new Map()
       for(const r of filtered){
-        const incoming=r.type==='Entrada'
-        const line=document.createElement('button')
-        line.className=incoming?'stockRow':'stockRow outgoing'
-        const description=document.createElement('span')
-        description.textContent=(incoming?'+ ':'− ')+Number(r.qty).toLocaleString('es-MX')+' '+r.product+(r.client?' a '+r.client:'')+' · Quedan '+left.get(r)
-        const date=document.createElement('time')
-        date.dateTime=r.date
-        const [y,m,d]=r.date.split('-')
-        date.textContent=d+'/'+m+'/'+y.slice(-2)
-        line.setAttribute('aria-label',r.type+' '+description.textContent+' el '+date.textContent+'. Ver recibo')
-        line.append(description,date)
-        line.onclick=()=>receipt(r)
-        list.append(line)
-        net+=value(r)
+        const k=group(r)
+        if(!groups.has(k))groups.set(k,[])
+        groups.get(k).push(r)
       }
-      if(filtered.length){
-        const total=document.createElement('div')
-        total.className='stockTotal'
-        total.textContent=(day||query?'Cambio neto del filtro · ':'Total · ')+(net/1000).toLocaleString('es-MX')
-        list.append(total)
-        const hint=document.createElement('p')
-        hint.className='muted'
-        hint.textContent='Toca un movimiento para ver el recibo.'
-        list.append(hint)
+      for(const records of groups.values()){
+        const heading=document.createElement('strong')
+        heading.className='productName'
+        heading.textContent=records[0].product
+        list.append(heading)
+        for(const r of records){
+          const out=r.type==='Salida'
+          const text=(out?'−  ':'')+numberText(r.qty)+(r.client?' a '+r.client:'')+' el '+shortDay(r.date)
+          const line=action(list,text,()=>receipt(r),out?'stockRow outgoing':'stockRow')
+          line.setAttribute('aria-label',r.type+' '+text+' · '+r.product)
+        }
+        subtotal((day||query?'Cambio neto: ':'Total: ')+numberText(sumOf(records,value)/1000))
       }
       return
     }
-    let total=0
-    for(const r of filtered){
-      const sale=kind==='sales'
-      const line=document.createElement('button')
-      const positive=sale?r.payment==='Contado':r.type==='Abono'
-      line.className=positive?'stockRow':'stockRow outgoing'
-      const body=document.createElement('span'),date=document.createElement('time')
-      body.textContent=sale
-        ? r.payment+' · '+money(value(r)/100)+' · '+r.client+' · '+r.qty+' × '+r.product+' a '+money(r.price)
-        : r.type+' '+(positive?'−':'+')+money(r.amount)+' · '+r.provider+' · '+r.concept
-      date.textContent=shortDay(r.date)
-      line.append(body,date)
-      line.onclick=()=>receipt(r)
-      list.append(line)
-      total+=value(r)
+    if(kind==='sales'){
+      const clients=new Map()
+      for(const r of filtered){
+        const key=norm(r.client)
+        if(!clients.has(key))clients.set(key,[])
+        clients.get(key).push(r)
+      }
+      for(const sales of clients.values()){
+        const name=sales[0].client
+        action(list,'ENTREGAS A '+name.toLocaleUpperCase('es'),()=>accountView(name,false),'deliveryTitle')
+        deliveries(list,sales)
+      }
+      return
     }
-    if(filtered.length){
-      const footer=document.createElement('div')
-      footer.className='stockTotal'
-      footer.textContent=(kind==='sales'?'Total vendido':day||query?'Cambio neto del filtro':'Saldo pendiente')+' · '+money(total/100)
-      const hint=document.createElement('p')
-      hint.className='muted'
-      hint.textContent='Toca un movimiento para ver el comprobante.'
-      list.append(footer,hint)
-    }
+    let balance=0
+    filtered.forEach((r,i)=>{
+      const paid=r.type==='Abono'
+      const line=(paid?'−  ':'')+numberText(r.amount)+' '+r.concept+' '+shortDay(r.date)
+      action(list,line,()=>receipt(r),paid?'stockRow paymentLine':'stockRow debtLine')
+      balance+=value(r)
+      if(filtered[i+1]?.type!==r.type)subtotal((day||query?'Cambio neto: ':'Total: ')+numberText(balance/100))
+    })
   }
   function exportData(){
     download(new Blob([JSON.stringify(read(),null,2)],{type:'application/json'}),'MAUS-registros-'+today()+'.json')
@@ -908,8 +1073,14 @@ const ledger = (() => {
   }
   function hub(asReport=false,category='',person=''){
     report=asReport
+    el('dailySummary').classList.toggle('hidden',!report||!!category)
+    el('dailySummary').open=false
+    if(report)dashboard()
+    el('adminTools').classList.toggle('hidden',report)
+    el('adminTools').open=false
+    el('rangeOptions').open=false
     el('auditLog').classList.toggle('hidden',report)
-    show('hub')
+    show('hub',document.querySelectorAll('nav button')[report?2:1])
     el('hubTitle').textContent=report?'Reportes':'Historial'
     el('manage').classList.toggle('hidden',report)
     el('outputTools').classList.toggle('hidden',!report)
@@ -1001,6 +1172,7 @@ const ledger = (() => {
     catalogMode=true
     results.replaceChildren()
     el('caption').textContent='Catálogos · Editar o borrar'
+    el('adminTools').open=false
     el('manage').textContent='Movimientos'
     el('metrics').textContent='Los cambios de nombre se aplican a los movimientos relacionados.'
     const data=read()
@@ -1124,7 +1296,19 @@ const ledger = (() => {
     }
     if(!log.length)results.textContent='Sin cambios registrados.'
   }
-  return {open,exportData,hub,dashboard}
+  async function saveModule(key){
+    const target=el('backupMessage')
+    try{
+      const kinds={sales:['sales','collection','sale_client','sale_product'],stock:['stock','product','warehouse'],debts:['debts'],diary:['diary']}
+      const label={sales:'ventas',stock:'stock',cash:'caja-chica',debts:'cuentas-por-pagar',diary:'bitacora'}[key]
+      if(key==='cash'&&!dbReady)throw Error('Espera a que termine de cargar la caja.')
+      const data=key==='cash'?{boxes:await all('boxes'),items:await all('moves')}:{records:read().filter(r=>kinds[key].includes(r.kind))}
+      const file={app:'MAU\x24',version:2,module:key,exportedAt:new Date().toISOString(),...data}
+      download(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}),'MAUS-'+label+'-'+today()+'.json')
+      target.textContent='Descarga solicitada. Revisa tus archivos.'
+    }catch(e){target.textContent='No se pudo crear el respaldo. '+e.message}
+  }
+  return {open,exportData,hub,dashboard,saveModule}
 })()
 </script></body></html>
 
