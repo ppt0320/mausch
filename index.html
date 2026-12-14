@@ -14,6 +14,21 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 .module-grid{display:grid;gap:12px;margin:12px 0}.module-card{display:grid;grid-template-columns:48px 1fr 20px;align-items:center;gap:14px;text-align:left;width:100%;padding:18px;border-radius:18px;background:#181716;border:1px solid #3b362f;color:#f4efe7}.module-card b{display:block;font-size:18px}.module-card small{display:block;color:#b5ab9f;margin-top:4px;font-size:12px}.module-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#2a251f;color:#e2c39b;font-size:23px}.chevron{color:#e2c39b;font-size:26px}.home-note{color:#b5ab9f;font-size:13px;margin:18px 4px}
 #posFrame{display:block;width:calc(100% + 32px);height:calc(100dvh - 120px);min-height:560px;border:0;margin:0 -16px;background:#0c0c0b}
 @media(min-width:680px){.module-grid{grid-template-columns:repeat(3,1fr)}.module-card{min-height:180px;grid-template-columns:1fr;align-content:start}.module-icon{margin-bottom:12px}}
+
+#stockTabs{display:flex;gap:6px;margin:16px 0}
+#stockTabs button{flex:1;padding:14px 2px;font-size:15px}
+#stockTabs [aria-pressed=true],#chat button[type=submit]{background:#ddbd94!important;color:#17130f!important}
+body:has(#chat:not(.hidden)){padding-bottom:0;overflow:hidden}
+body:has(#chat:not(.hidden)) header,body:has(#chat:not(.hidden)) nav{display:none}
+#chat{display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - 14px);padding:10px 0 max(12px,env(safe-area-inset-bottom))}
+#chat .bar,#compose{display:flex;align-items:center;gap:8px}
+#chat h2{font-size:19px;margin:0 auto 0 0}
+#chat input{min-width:0;flex:1;text-align:center}
+#chat .bar{margin-bottom:10px}
+#messages{flex:1;overflow:auto;min-height:0;padding:12px 2px;border-block:1px solid var(--line);margin-bottom:10px}
+#messages article{width:fit-content;max-width:88%;margin:0 0 9px auto;padding:11px 14px;background:#352b20;border-radius:16px 16px 3px 16px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+#messages time{display:block;text-align:right;color:#ddbd94;font-size:12px;margin-top:4px}
+#compose textarea{min-height:48px;margin:0;resize:none;min-width:0;max-height:110px}
 #ledgerHistory,#ledgerTotals{white-space:pre-wrap;overflow-wrap:anywhere}#ledgerTotals{line-height:1.65;color:var(--green)}#ledgerPage label{display:block;margin:12px 0}#ledgerPage input,#ledgerPage select{min-width:0;max-width:100%}#ledgerPage article{line-height:1.5}#ledgerPage article button{margin-top:10px}
 header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.header-actions{display:flex;gap:6px}.header-action{border:1px solid #3b362f;border-radius:10px;padding:8px 10px;background:#24221f;color:#f4efe7;font:700 12px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}.header-action:active{background:#302820}.settings-heading h2{margin-top:10px}.settings-heading{margin:4px 0 8px}
 @media(max-width:420px){header{padding-left:12px;padding-right:12px}.header-action{padding:7px 8px;font-size:11px}.header-side{max-width:58%}#syncIndicator{font-size:10px}.brand{font-size:26px}}
@@ -29,15 +44,22 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <button class="module-card" onclick="ledger.open('diary')"><span class="module-icon">✎</span><span><b>Bitácora diaria</b><small>Anotaciones por fecha</small></span><span class="chevron">›</span></button>
 
 </div><p class="home-note">Stock, ventas, cuentas por pagar y bitácora se guardan solo en este dispositivo.</p><button class="btn" onclick="ledger.exportData()">Exportar datos de los cuatro módulos (JSON)</button></section>
+<section id="chat" class="hidden">
+<div class="bar"><button class="btn" onclick="show('appHome')">← Inicio</button><h2>Bitácora</h2><button class="btn" id="goToday">Hoy</button></div>
+<div class="bar"><button class="btn" id="prevDay" aria-label="Día anterior">‹</button><input type="date" id="chatDate" aria-label="Fecha de bitácora"><button class="btn" id="nextDay" aria-label="Día siguiente">›</button></div>
+<div id="messages" role="log"></div>
+<form id="compose"><textarea required rows="1" aria-label="Nota" placeholder="Escribe una nota…"></textarea><button class="btn" type="submit">Enviar</button></form>
+</section>
 <section id="ledgerPage" class="hidden">
 <button class="btn" onclick="show('appHome')">← Inicio</button>
 <h2 id="ledgerTitle"></h2><div class="notice">Guardado local · Sin sincronización</div>
+<div id="stockTabs" class="hidden"><button class="btn">Entradas</button><button class="btn">Salidas</button><button class="btn">Historial</button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
-<h2>Historial</h2>
+<div id="records"><h2 id="historyLabel">Historial</h2>
 <label>Filtrar por fecha<input type="date" id="ledgerDay"></label>
 <input type="search" aria-label="Buscar en el historial" placeholder="Buscar en el historial" id="ledgerSearch">
-<p id="ledgerTotals"></p><div id="ledgerHistory"></div></section>
+<p id="ledgerTotals"></p><div id="ledgerHistory"></div></div></section>
 <section id="home" class="hidden"><div class="balance"><div class="muted">TOTAL DISPONIBLE EN TODAS LAS CAJAS</div><div class="amount" id="grandTotal">$0.00</div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="allIn">$0.00</b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="allOut">$0.00</b></div></div></div><div class="row"><h2>Mis cajas</h2><button class="btn" onclick="newBox()">＋ Nueva caja</button></div><div id="boxes"></div><h2>Movimientos recientes</h2><div id="recent"></div></section>
 <section id="boxDetail" class="hidden"><div class="row"><button class="btn" onclick="show('home')">← Caja chica</button><button class="btn" onclick="editBox()">Editar caja</button></div><div class="balance"><div class="muted" id="boxName"></div><div class="amount" id="boxBalance"></div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="boxIn"></b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="boxOut"></b></div></div></div><div class="actions" id="boxActions"><button class="action in" onclick="openMovement('entrada')">＋ Entrada adicional</button><button class="action out" onclick="openMovement('salida')">－ Registrar gasto</button></div><div class="notice" id="boxClosedNotice"></div><div class="row"><h2>Historial de esta caja</h2><button class="btn" onclick="receiptForBox()">Recibo</button></div><div id="boxMoves"></div><h2 id="boxReceiptTitle">Comprobantes de esta caja</h2><div class="notice">Fotos guardadas junto a sus movimientos.</div><div id="boxReceipts" class="receipt-grid"></div></section>
 <section id="form" class="hidden"><div class="row"><h2 id="formTitle">Nuevo movimiento</h2><button class="btn" onclick="show(currentBox?'boxDetail':'home')">Cerrar</button></div><form id="moveForm"><input type="hidden" id="moveId"><input type="hidden" id="moveBox"><input type="hidden" id="moveKind"><div class="notice" id="moveLockNotice"></div><label>Importe (MXN)</label><input id="amount" inputmode="decimal" placeholder="1,000.00" required><label>Fecha</label><input id="date" type="date" required><label>Concepto</label><input id="concept" maxlength="120" required placeholder="Concepto del movimiento"><label>Nota (opcional)</label><textarea id="note"></textarea><label>Comprobante (opcional)</label><button id="takePhoto" class="btn" type="button" onclick="document.getElementById('photo').click()">📷 Tomar foto</button><input id="photo" type="file" accept="image/*" capture="environment" hidden><div id="photoPreview"></div><button class="primary">Guardar movimiento</button></form></section>
@@ -129,7 +151,7 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function renderHome(){let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'Caja independiente')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00'}</div>`}<button class="closebox danger" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
 function moveCard(x){let b=boxes.find(z=>z.id===x.boxId);return `<div class="item"><div class="row"><div><div class="desc">${esc(x.concept)}</div><div class="meta">${fmt(x.date)} · ${x.kind==='entrada'?'Entrada':'Salida'} · ${esc(b?.name||'Caja')}</div></div><b class="value ${x.kind==='entrada'?'green':'red'}">${x.kind==='entrada'?'+':'−'}${money(x.amount)}</b></div>${x.note?`<div class="meta">${esc(x.note)}</div>`:''}<button onclick="editMove('${x.id}')">Editar</button><button class="danger" onclick="deleteMove('${x.id}')">Borrar</button></div>`}
 let posFrameReady=false,posRequestedAction=null;
-function show(id,btn){delete document.getElementById('receiptView').dataset.origin;['ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
+function show(id,btn){delete document.getElementById('receiptView').dataset.origin;['chat','ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
 function openPOS(screen='sales'){show('posApp');const frame=document.getElementById('posFrame');posRequestedAction={type:'maus-navigate',screen};if(!frame.dataset.started){frame.dataset.started='true';frame.onload=()=>{posFrameReady=true;sendPOSAction()};frame.src='./pos/index.html'}else sendPOSAction()}
 function openPOSReport(report,btn){posRequestedAction={type:'maus-report',report};openPOSFrameForReport();if(btn){document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active')}}
 function openPOSFrameForReport(){show('posApp');const frame=document.getElementById('posFrame');if(!frame.dataset.started){frame.dataset.started='true';frame.onload=()=>{posFrameReady=true;sendPOSAction()};frame.src='./pos/index.html'}else sendPOSAction()}
@@ -268,12 +290,72 @@ const ledger = (() => {
       : '<input'+attrs+(step?' type="number" inputmode="decimal" min="'+step+'" step="'+step+'"':name==='date'?' type="date" value="'+today()+'"':' maxlength="120"')+(suggestions?' list="list-'+name+'"':'')+'>'+(suggestions?'<datalist id="list-'+name+'">'+options+'</datalist>':'')
     return '<label>'+labels[name]+input+'</label>'
   }
+  const dateBox=el('chatDate'), composer=el('compose'), note=composer.querySelector('textarea')
+  function displayDay(day){
+    dateBox.value=day||today()
+    const list=el('messages')
+    const notes=read().filter(r=>r.kind==='diary'&&r.date===dateBox.value)
+    list.textContent=notes.length?'':'Sin notas este día. Escribe la primera abajo.'
+    for(const r of notes){
+      const bubble=document.createElement('article'), time=document.createElement('time')
+      bubble.textContent=r.note
+      time.textContent=new Date(r.created).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})
+      bubble.append(time)
+      list.append(bubble)
+    }
+    list.scrollTop=list.scrollHeight
+  }
+  dateBox.onchange=()=>displayDay(dateBox.value)
+  el('prevDay').onclick=()=>{dateBox.stepDown();displayDay(dateBox.value)}
+  el('nextDay').onclick=()=>{dateBox.stepUp();displayDay(dateBox.value)}
+  el('goToday').onclick=()=>displayDay(today())
+  note.oninput=()=>{note.style.height='auto';note.style.height=note.scrollHeight+2+'px'}
+  note.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();composer.requestSubmit()}
+  }
+  composer.onsubmit=e=>{
+    e.preventDefault()
+    if(!note.value.trim()||!dateBox.value)return
+    const r={kind:'diary',id:uid(),created:Date.now(),date:dateBox.value,note:note.value.trim()}
+    try{localStorage.setItem(prefix+r.id,JSON.stringify(r))}
+    catch{ return alert('No se guardó la nota. Revisa el espacio disponible.') }
+    note.value=''
+    note.style.height='auto'
+    note.focus()
+    displayDay(r.date)
+  }
+  function stockMode(i){
+    const history=i===2
+    Array.from(el('stockTabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+    el('ledgerForm').classList.toggle('hidden',history)
+    el('records').classList.toggle('hidden',!history)
+    if(!history){
+      el('ledgerForm').elements.namedItem('type').selectedIndex=i
+      el('ledgerForm').querySelector('button').textContent=i?'Guardar salida':'Guardar entrada'
+    }
+  }
   function open(next){
+    if(next==='diary'){
+      show('chat')
+      window.scrollTo(0,0)
+      return displayDay(note.value?dateBox.value:today())
+    }
     kind=next
     try { rows=read().filter(r=>r.kind===kind) } catch { return alert('No se pudo leer el historial local.') }
     show('ledgerPage')
     el('ledgerTitle').textContent=titles[kind]
     el('entryFields').innerHTML=['date',...fields[kind],'note'].map(field).join('')
+    const stock=kind==='stock'
+    el('stockTabs').classList.toggle('hidden',!stock)
+    el('records').classList.remove('hidden')
+    el('ledgerForm').classList.remove('hidden')
+    el('ledgerForm').querySelector('button').textContent='Guardar registro'
+    el('historyLabel').textContent=stock?'Movimientos en orden cronológico':'Historial'
+    if(stock){
+      el('ledgerForm').elements.namedItem('type').parentElement.classList.add('hidden')
+      Array.from(el('stockTabs').children).forEach((b,i)=>b.onclick=()=>stockMode(i))
+      stockMode(2)
+    }
     el('ledgerSearch').value=''
     el('ledgerDay').value=kind==='diary'?today():''
     el('ledgerForm').onsubmit=submit
@@ -303,8 +385,7 @@ const ledger = (() => {
     open(kind)
     el('ledgerDay').value=kind==='diary'?r.date:''
     render()
-    if(kind!=='diary') receipt(r)
-    else el('ledgerHistory').scrollIntoView()
+    receipt(r)
   }
   function detail(r){
     return ['date',...fields[r.kind],'note'].filter(k=>r[k]).map(k=>labels[k]+' · '+(['price','amount'].includes(k)?money(r[k]):r[k])).join('\n')+
@@ -332,7 +413,7 @@ const ledger = (() => {
     el('ledgerTotals').textContent=summary
     const list=el('ledgerHistory')
     list.textContent=filtered.length?'':'Sin registros para esta selección.'
-    for(const r of filtered.reverse()){
+    for(const r of (kind==="stock"?filtered:filtered.reverse())){
       const card=document.createElement('article')
       card.className='item'
       card.textContent=detail(r)
