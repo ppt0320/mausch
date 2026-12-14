@@ -15,6 +15,11 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 #posFrame{display:block;width:calc(100% + 32px);height:calc(100dvh - 120px);min-height:560px;border:0;margin:0 -16px;background:#0c0c0b}
 @media(min-width:680px){.module-grid{grid-template-columns:repeat(3,1fr)}.module-card{min-height:180px;grid-template-columns:1fr;align-content:start}.module-icon{margin-bottom:12px}}
 
+#chat #messages article{display:flex;align-items:baseline;gap:10px;justify-content:space-between;background:transparent;border-radius:0;border-bottom:1px solid var(--line);width:100%;max-width:none;margin:0;padding:10px 0}
+#chat #messages time{white-space:nowrap;flex-shrink:0}
+.cashLine summary{cursor:pointer}
+.cashLine summary::after{content:'›'}
+.cashLine[open] summary::after{content:'⌄'}
 .stockRow{display:flex;align-items:baseline;gap:8px;text-align:left;background:none;border:0;width:100%;min-height:44px;padding:10px 0;font:inherit;line-height:1.4;color:#69e69c}
 .stockRow.outgoing{color:#ff8080;padding-left:12px}
 .stockRow span{flex:1;overflow-wrap:anywhere}
@@ -60,7 +65,7 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <section id="chat" class="hidden">
 <div class="bar"><button class="btn" onclick="show('appHome')">← Inicio</button><h2>Bitácora</h2><button class="btn" id="goToday">Hoy</button></div>
 <div class="bar"><button class="btn" id="prevDay" aria-label="Día anterior">‹</button><input type="date" id="chatDate" aria-label="Fecha de bitácora"><button class="btn" id="nextDay" aria-label="Día siguiente">›</button></div>
-<div id="messages" role="log"></div>
+<div class="muted" id="noteCount"></div><div id="messages" role="log"></div>
 <form id="compose"><textarea required rows="1" aria-label="Nota" placeholder="Escribe una nota…"></textarea><button class="btn" type="submit">Enviar</button></form>
 </section>
 <section id="ledgerPage" class="hidden">
@@ -75,6 +80,7 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 </form><h3>Mis bodegas</h3><div id="warehouseButtons"></div></div>
 <div id="inventory" class="item hidden"></div>
 <div id="stockTabs" class="hidden"><button id="addProduct" class="btn">＋ Agregar producto</button><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
+<div id="personTools" class="hidden"><label><span id="personLabel"></span><select id="personFilter"></select></label><button class="primary" id="newRecord"></button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
 <div id="records"><h2 id="historyLabel">Historial</h2>
@@ -170,7 +176,12 @@ document.addEventListener('online',()=>{if(authUser&&authIdentity?.linked){syncN
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function fmt(d){return new Date(d+'T12:00:00').toLocaleDateString('es-MX')}function boxMoves(id){return items.filter(x=>x.boxId===id&&!x.deletedAt)}function sums(id){let a=boxMoves(id),inc=a.filter(x=>x.kind==='entrada').reduce((s,x)=>s+x.amount,0),out=a.filter(x=>x.kind==='salida').reduce((s,x)=>s+x.amount,0),b=boxes.find(z=>z.id===id);return{inc:inc+(b?.opening||0),out,balance:(b?.opening||0)+inc-out,activityIn:inc}}
 function renderHome(){let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'Caja independiente')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00'}</div>`}<button class="closebox danger" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
-function moveCard(x){let b=boxes.find(z=>z.id===x.boxId);return `<div class="item"><div class="row"><div><div class="desc">${esc(x.concept)}</div><div class="meta">${fmt(x.date)} · ${x.kind==='entrada'?'Entrada':'Salida'} · ${esc(b?.name||'Caja')}</div></div><b class="value ${x.kind==='entrada'?'green':'red'}">${x.kind==='entrada'?'+':'−'}${money(x.amount)}</b></div>${x.note?`<div class="meta">${esc(x.note)}</div>`:''}<button onclick="editMove('${x.id}')">Editar</button><button class="danger" onclick="deleteMove('${x.id}')">Borrar</button></div>`}
+function shortDay(date){const [y,m,d]=date.split('-');return d+'/'+m+'/'+y.slice(-2)}
+function moveCard(x){
+  const b=boxes.find(z=>z.id===x.boxId), incoming=x.kind==='entrada'
+  return `<details class="cashLine"><summary class="stockRow ${incoming?'':'outgoing'}"><span>${incoming?'Entrada +':'Salida −'}${money(x.amount)} · ${esc(x.concept)} · ${esc(b?.name||'Caja')}</span><time>${esc(shortDay(x.date))}</time></summary>
+  <div class="item">${x.note?'<div class="meta">'+esc(x.note)+'</div>':''}<button onclick="editMove('${x.id}')">Editar</button><button class="danger" onclick="deleteMove('${x.id}')">Borrar</button></div></details>`
+}
 let posFrameReady=false,posRequestedAction=null;
 function show(id,btn){delete document.getElementById('receiptView').dataset.origin;['chat','ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
 function openPOS(screen='sales'){show('posApp');const frame=document.getElementById('posFrame');posRequestedAction={type:'maus-navigate',screen};if(!frame.dataset.started){frame.dataset.started='true';frame.onload=()=>{posFrameReady=true;sendPOSAction()};frame.src='./pos/index.html'}else sendPOSAction()}
@@ -196,7 +207,7 @@ if(localChanged&&!remoteChanged){await writePOSRemote(JSON.parse(localRaw),query
 }catch(e){posSyncStatus('No se pudo sincronizar ventas e inventario. Los datos locales siguen guardados. ('+(e.message||e)+')')}finally{posSyncPromise=null}})();return posSyncPromise}
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==document.getElementById('posFrame')?.contentWindow)return;if(event.data?.source==='maus-pos'&&event.data.type==='ready'){posFrameReady=true;sendPOSAction();schedulePOSSync()}if(event.data?.source==='maus-pos'&&event.data.type==='changed')schedulePOSSync();if(event.data?.source==='maus-pos'&&event.data.type==='home')show('appHome')});
 window.addEventListener('storage',event=>{if(event.key==='maus-unified-pos-local-v1')schedulePOSSync()});
-function openBox(id){currentBox=id;let b=boxes.find(x=>x.id===id),s=sums(id),closed=!!b.closedAt;document.getElementById('boxName').textContent=b.name+(closed?' · CERRADA':' · ACTIVA');document.getElementById('boxBalance').textContent=money(s.balance);document.getElementById('boxIn').textContent=money(s.inc);document.getElementById('boxOut').textContent=money(s.out);document.getElementById('boxActions').classList.toggle('hidden',closed);document.getElementById('boxClosedNotice').textContent=closed?'Esta caja está cerrada. Reábrela desde la pantalla principal para registrar nuevos movimientos.':'';document.getElementById('boxMoves').innerHTML=boxMoves(id).map(moveCard).join('')||'<div class="empty">Sin movimientos en esta caja.</div>';galleryItems=boxMoves(id).filter(x=>x.photo);document.getElementById('boxReceiptTitle').textContent='Comprobantes de esta caja ('+galleryItems.length+')';document.getElementById('boxReceipts').innerHTML=galleryItems.length?galleryItems.map((x,i)=>'<div class="receipt-card"><img class="receipt-thumb" loading="lazy" decoding="async" src="'+esc(x.photo)+'" alt="Comprobante de '+esc(x.concept)+'" onclick="openPhoto('+i+')"><div class="meta">'+esc(x.concept||'Comprobante')+'</div><div class="meta">'+fmt(x.date)+'</div></div>').join(''):'<div class="empty" style="grid-column:1/-1">Esta caja todavía no tiene comprobantes.</div>';show('boxDetail')}
+function openBox(id){currentBox=id;let b=boxes.find(x=>x.id===id),s=sums(id),closed=!!b.closedAt;document.getElementById('boxName').textContent=b.name+(closed?' · CERRADA':' · ACTIVA');document.getElementById('boxBalance').textContent=money(s.balance);document.getElementById('boxIn').textContent=money(s.inc);document.getElementById('boxOut').textContent=money(s.out);document.getElementById('boxActions').classList.toggle('hidden',closed);document.getElementById('boxClosedNotice').textContent=closed?'Esta caja está cerrada. Reábrela desde la pantalla principal para registrar nuevos movimientos.':'';document.getElementById('boxMoves').innerHTML=boxMoves(id).sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created).map(moveCard).join('')||'<div class="empty">Sin movimientos en esta caja.</div>';galleryItems=boxMoves(id).filter(x=>x.photo);document.getElementById('boxReceiptTitle').textContent='Comprobantes de esta caja ('+galleryItems.length+')';document.getElementById('boxReceipts').innerHTML=galleryItems.length?galleryItems.map((x,i)=>'<div class="receipt-card"><img class="receipt-thumb" loading="lazy" decoding="async" src="'+esc(x.photo)+'" alt="Comprobante de '+esc(x.concept)+'" onclick="openPhoto('+i+')"><div class="meta">'+esc(x.concept||'Comprobante')+'</div><div class="meta">'+fmt(x.date)+'</div></div>').join(''):'<div class="empty" style="grid-column:1/-1">Esta caja todavía no tiene comprobantes.</div>';show('boxDetail')}
 function openPhoto(index){const x=galleryItems[index];if(!x?.photo)return;document.getElementById('photoModalImage').src=x.photo;document.getElementById('photoModal').showModal()}
 async function deleteBox(id){let b=boxes.find(x=>x.id===id);if(!b||b.deletedAt)return;if(!confirm('¿Confirmas borrar la caja “'+b.name+'” y todos sus movimientos? Esta acción la quitará de la lista.'))return;const now=Date.now();b.deletedAt=now;b.updatedAt=now;await save('boxes',b);for(const m of items.filter(x=>x.boxId===id&&!x.deletedAt)){m.deletedAt=now;m.updatedAt=now;await save('moves',m)}boxes=await all('boxes');items=await all('moves');if(currentBox===id)currentBox=null;renderHome();if(document.getElementById('reports')&&!document.getElementById('reports').classList.contains('hidden'))renderReports()}
 async function closeBox(id){let b=boxes.find(x=>x.id===id);if(!b||b.closedAt)return;let s=sums(id);if(Math.abs(s.balance)>=0.000001){alert('No puedes cerrar esta caja: primero debe quedar en $0.00.');return;}if(!confirm('¿Finalizar y cerrar la caja “'+b.name+'”? Quedará identificada como cerrada y no permitirá nuevos movimientos.'))return;b.closedAt=new Date().toISOString();b.updatedAt=Date.now();await save('boxes',b);boxes=await all('boxes');renderHome();if(currentBox===id)openBox(id)}
@@ -324,6 +335,7 @@ const ledger = (() => {
       bubble.append(time)
       list.append(bubble)
     }
+    el('noteCount').textContent=notes.length===1?'1 nota':notes.length+' notas'
     list.scrollTop=list.scrollHeight
   }
   dateBox.onchange=()=>displayDay(dateBox.value)
@@ -467,6 +479,7 @@ const ledger = (() => {
     show('ledgerPage')
     window.scrollTo(0,0)
     el('ledgerTitle').textContent=titles[kind]
+    el('personTools').classList.toggle('hidden',kind==='stock')
     if(kind==='stock')return stockView(name,mode)
     const back=el('ledgerPage').firstElementChild
     back.textContent='← Inicio'
@@ -475,10 +488,28 @@ const ledger = (() => {
     rows=currentRows()
     el('entryFields').innerHTML=['date',...fields[kind],'note'].map(field).join('')
     el('records').classList.remove('hidden')
-    el('ledgerForm').classList.remove('hidden')
-    el('ledgerForm').querySelector('button').textContent='Guardar registro'
+    const sales=kind==='sales', key=sales?'client':'provider'
+    const people=new Map(rows.map(r=>[norm(r[key]),r[key]]))
+    const filter=el('personFilter'), form=el('ledgerForm'), add=el('newRecord')
+    el('personLabel').textContent=sales?'Cliente':'Prestador de servicios'
+    filter.replaceChildren(new Option(sales?'Todos los clientes':'Todos los prestadores',''))
+    for(const [id,label] of people)filter.add(new Option(label,id))
+    if(people.has(name))filter.value=name
+    const title=sales?'＋ Nueva venta':'＋ Registrar deuda o abono'
+    add.textContent=title
+    form.classList.add('hidden')
+    add.onclick=()=>{
+      const closed=form.classList.toggle('hidden')
+      add.textContent=closed?title:'Cerrar formulario'
+      if(!closed&&filter.value)form.elements.namedItem(key).value=people.get(filter.value)
+    }
+    filter.onchange=()=>{
+      form.elements.namedItem(key).value=people.get(filter.value)||''
+      render()
+    }
+    form.querySelector('button').textContent=sales?'Guardar venta':'Guardar movimiento'
     el('historyLabel').textContent='Historial'
-    el('historyFilters').open=true
+    el('historyFilters').open=false
     el('ledgerSearch').value=''
     el('ledgerDay').value=kind==='diary'?today():''
     el('ledgerForm').onsubmit=submit
@@ -511,8 +542,7 @@ const ledger = (() => {
       localStorage.setItem(prefix+r.id,JSON.stringify(r))
     } catch(error){ return alert('No se guardó. '+error.message) }
     if(kind==='stock')return open('stock',activeWarehouse)
-    open(kind)
-    el('ledgerDay').value=kind==='diary'?r.date:''
+    open(kind,el('personFilter').value?norm(r.client||r.provider):'')
     render()
     receipt(r)
   }
@@ -529,14 +559,15 @@ const ledger = (() => {
   }
   function render(){
     const day=el('ledgerDay').value, query=norm(el('ledgerSearch').value)
-    const filtered=rows.filter(r=>(!day||r.date===day)&&norm(detail(r)).includes(query))
+    const person=kind==='stock'?'':el('personFilter').value
+    const filtered=rows.filter(r=>(!person||norm(r.client||r.provider)===person)&&(!day||r.date===day)&&norm(detail(r)).includes(query))
     let summary=''
     if(kind==='sales'){
       summary=['Contado','Crédito'].map(p=>p+' · '+money(filtered.filter(r=>r.payment===p).reduce((s,r)=>s+value(r),0)/100)).join('\n')
     } else if(kind==='debts'){
       const totals=balances(rows)
-      const names=new Map(filtered.map(r=>[group(r),kind==='stock'?r.warehouse+' / '+r.product:r.provider]))
-      summary=[...names].map(([k,name])=>name+' · '+(kind==='stock'?totals.get(k)/1000:money(totals.get(k)/100))).join('\n')
+      const names=new Map(rows.filter(r=>!person||norm(r.provider)===person).map(r=>[group(r),r.provider]))
+      summary=[...names].map(([k,name])=>name+' · '+money(totals.get(k)/100)).join('\n')
       if(summary) summary='Saldos actuales (todas las fechas)\n'+summary
     }
     el('ledgerTotals').textContent=summary
@@ -572,17 +603,30 @@ const ledger = (() => {
       }
       return
     }
-    for(const r of filtered.reverse()){
-      const card=document.createElement('article')
-      card.className='item'
-      card.textContent=detail(r)
-      if(kind!=='diary'){
-        const button=document.createElement('button')
-        button.textContent=kind==='stock'?'Ver recibo':'Ver comprobante'
-        button.onclick=()=>receipt(r)
-        card.append(document.createElement('br'),button)
-      }
-      list.append(card)
+    let total=0
+    for(const r of filtered){
+      const sale=kind==='sales'
+      const line=document.createElement('button')
+      const positive=sale?r.payment==='Contado':r.type==='Abono'
+      line.className=positive?'stockRow':'stockRow outgoing'
+      const body=document.createElement('span'),date=document.createElement('time')
+      body.textContent=sale
+        ? r.payment+' · '+money(value(r)/100)+' · '+r.client+' · '+r.qty+' × '+r.product+' a '+money(r.price)
+        : r.type+' '+(positive?'−':'+')+money(r.amount)+' · '+r.provider+' · '+r.concept
+      date.textContent=shortDay(r.date)
+      line.append(body,date)
+      line.onclick=()=>receipt(r)
+      list.append(line)
+      total+=value(r)
+    }
+    if(filtered.length){
+      const footer=document.createElement('div')
+      footer.className='stockTotal'
+      footer.textContent=(kind==='sales'?'Total vendido':day||query?'Cambio neto del filtro':'Saldo pendiente')+' · '+money(total/100)
+      const hint=document.createElement('p')
+      hint.className='muted'
+      hint.textContent='Toca un movimiento para ver el comprobante.'
+      list.append(footer,hint)
     }
   }
   function exportData(){
