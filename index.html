@@ -20,6 +20,10 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 .cashLine summary{cursor:pointer}
 .cashLine summary::after{content:'›'}
 .cashLine[open] summary::after{content:'⌄'}
+#salesMenu,#salesPanel{display:grid;gap:10px;margin:16px 0}
+#salesPanel button{overflow-wrap:anywhere}
+#salesPanel .account{text-align:left;font-size:16px}
+#salesPanel .account::after{content:'›';float:right}
 .stockRow{display:flex;align-items:baseline;gap:8px;text-align:left;background:none;border:0;width:100%;min-height:44px;padding:10px 0;font:inherit;line-height:1.4;color:#69e69c}
 .stockRow.outgoing{color:#ff8080;padding-left:12px}
 .stockRow span{flex:1;overflow-wrap:anywhere}
@@ -80,6 +84,11 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 </form><h3>Mis bodegas</h3><div id="warehouseButtons"></div></div>
 <div id="inventory" class="item hidden"></div>
 <div id="stockTabs" class="hidden"><button id="addProduct" class="btn">＋ Agregar producto</button><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
+<div id="salesMenu" class="hidden">
+<button class="btn" id="saleProducts">＋ Agregar producto</button>
+<button class="btn" id="saleClients">Lista de clientes</button>
+<button class="btn" id="saleDebtors">Clientes con deuda</button>
+</div><div id="salesPanel" class="hidden"></div>
 <div id="personTools" class="hidden"><label><span id="personLabel"></span><select id="personFilter"></select></label><button class="primary" id="newRecord"></button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
@@ -414,8 +423,7 @@ const ledger = (() => {
           if(productList(name).has(group(r)))return alert('Este producto ya existe en la bodega. Usa Agregar stock.')
           localStorage.setItem(prefix+r.id,JSON.stringify(r))
         }catch{return alert('No se pudo guardar el producto. Revisa el espacio disponible.')}
-        open('stock',name,'Entrada')
-        form.elements.product.value=product
+        open('stock',name)
       }
       return
     }
@@ -469,6 +477,137 @@ const ledger = (() => {
   function currentRows(){
     return read().filter(r=>r.kind===kind&&(kind!=='stock'||norm(r.warehouse)===norm(activeWarehouse)))
   }
+  titles.collection='Abono de cliente'
+  fields.collection=['client','amount']
+  function catalog(key){
+    const names=new Map()
+    for(const r of read()){
+      if(r.kind==='sales'||r.kind==='sale_'+key)names.set(norm(r[key]),r[key])
+    }
+    return new Map([...names].sort((a,b)=>a[0].localeCompare(b[0],'es')))
+  }
+  function creditBook(){
+    const book=new Map()
+    for(const r of read()){
+      if(r.kind!=='collection'&&!(r.kind==='sales'&&r.payment==='Crédito'))continue
+      const key=norm(r.client)
+      if(!book.has(key))book.set(key,{balance:0,history:[]})
+      const account=book.get(key)
+      account.history.push(r)
+      account.balance+=r.kind==='collection'?-cents(r.amount):value(r)
+    }
+    return book
+  }
+  function storeSaleRecord(data){
+    const r={id:uid(),created:Date.now(),date:today(),...data}
+    try{localStorage.setItem(prefix+r.id,JSON.stringify(r));return true}
+    catch{alert('No se pudo guardar. Revisa el espacio disponible.');return false}
+  }
+  function salesPage(title,backLabel='Ventas',goBack=()=>open('sales')){
+    for(const id of ['personTools','salesMenu','ledgerForm','records'])el(id).classList.add('hidden')
+    const panel=el('salesPanel'),back=el('ledgerPage').firstElementChild
+    panel.replaceChildren()
+    panel.classList.remove('hidden')
+    el('ledgerTitle').textContent=title
+    back.textContent='← '+backLabel
+    back.onclick=goBack
+    window.scrollTo(0,0)
+    return panel
+  }
+  function action(panel,label,fn,style='btn account'){
+    const button=document.createElement('button')
+    button.type='button'
+    button.className=style
+    button.textContent=label
+    button.onclick=fn
+    panel.append(button)
+    return button
+  }
+  function directory(key,create=false){
+    const clients=key==='client', names=catalog(key)
+    const panel=salesPage(clients?'Lista de clientes':'Productos de venta')
+    const label=clients?'Crear cliente':'Agregar producto'
+    const toggle=action(panel,'＋ '+label,()=>directory(key,true),'primary')
+    if(create){
+      toggle.remove()
+      const form=document.createElement('form')
+      form.innerHTML='<label>Nombre del '+(clients?'cliente':'producto')+'<input required maxlength="120" name="label"></label><button class="primary">Aceptar</button>'
+      action(form,'Cancelar',()=>directory(key),'btn')
+      panel.append(form)
+      form.onsubmit=e=>{
+        e.preventDefault()
+        const name=form.elements.label.value.trim().replace(/\s+/g,' ')
+        if(!name)return alert('Escribe el nombre.')
+        if(catalog(key).has(norm(name)))return alert('Ese nombre ya existe en la lista.')
+        if(storeSaleRecord({kind:'sale_'+key,[key]:name}))directory(key)
+      }
+      form.elements.label.focus()
+    }
+    const book=creditBook()
+    for(const [id,name] of names){
+      if(clients){
+        const due=book.get(id)?.balance||0
+        action(panel,name+(due?' · Debe '+money(due/100):''),()=>accountView(name,false))
+      }else{
+        const row=document.createElement('div')
+        row.className='item desc'
+        row.textContent=name
+        panel.append(row)
+      }
+    }
+    if(!names.size)panel.append(clients?'Sin clientes registrados.':'Sin productos registrados.')
+  }
+  function debtors(){
+    const panel=salesPage('Clientes con deuda'),book=creditBook()
+    let sum=0
+    for(const [id,name] of catalog('client')){
+      const due=book.get(id)?.balance||0
+      if(due<=0)continue
+      sum+=due
+      action(panel,name+' · '+money(due/100),()=>accountView(name,true))
+    }
+    panel.append(sum?'Total por cobrar · '+money(sum/100):'No hay clientes con deuda.')
+  }
+  function accountView(name,fromDebt){
+    const id=norm(name),account=creditBook().get(id)||{balance:0,history:[]}
+    const panel=salesPage(name,fromDebt?'Clientes con deuda':'Lista de clientes',fromDebt?debtors:()=>directory('client'))
+    const balance=document.createElement('h3')
+    balance.textContent='Saldo pendiente · '+money(account.balance/100)
+    panel.append(balance)
+    if(account.balance>0){
+      const form=document.createElement('form')
+      form.className='hidden'
+      form.innerHTML=field('amount')+field('date')+field('note')+'<button class="primary">Aceptar</button>'
+      form.elements.amount.max=(account.balance/100).toFixed(2)
+      form.elements.date.max=today()
+      action(panel,'＋ Registrar abono',()=>form.classList.toggle('hidden'),'primary')
+      panel.append(form)
+      form.onsubmit=e=>{
+        e.preventDefault()
+        const data=Object.fromEntries(new FormData(form))
+        const payment={kind:'collection',client:name,...data,created:Date.now()}
+        const history=creditBook().get(id)?.history||[]
+        let running=0
+        for(const r of [...history,payment].sort(compare)){
+          running+=r.kind==='collection'?-cents(r.amount):value(r)
+          if(running<0)return alert('El abono supera la deuda disponible para esa fecha.')
+        }
+        if(storeSaleRecord(payment))accountView(name,fromDebt)
+      }
+    }
+    action(panel,'Ver ventas de este cliente',()=>open('sales',id))
+    panel.append('Historial de crédito y abonos')
+    if(!account.history.length)panel.append('Sin movimientos de crédito.')
+    let running=0
+    for(const r of account.history){
+      const paid=r.kind==='collection',delta=paid?-cents(r.amount):value(r)
+      running+=delta
+      action(panel,shortDay(r.date)+' · '+(paid?'Abono −':'Crédito +')+money(Math.abs(delta)/100)+(paid?'':' · '+r.product)+' · Saldo '+money(running/100),()=>receipt(r),paid?'stockRow':'stockRow outgoing')
+    }
+  }
+  el('saleProducts').onclick=()=>directory('product',true)
+  el('saleClients').onclick=()=>directory('client')
+  el('saleDebtors').onclick=debtors
   function open(next,name='',mode=''){
     if(next==='diary'){
       show('chat')
@@ -476,6 +615,8 @@ const ledger = (() => {
       return displayDay(note.value?dateBox.value:today())
     }
     kind=next
+    el('salesPanel').classList.add('hidden')
+    el('salesMenu').classList.toggle('hidden',kind!=='sales')
     show('ledgerPage')
     window.scrollTo(0,0)
     el('ledgerTitle').textContent=titles[kind]
@@ -489,7 +630,13 @@ const ledger = (() => {
     el('entryFields').innerHTML=['date',...fields[kind],'note'].map(field).join('')
     el('records').classList.remove('hidden')
     const sales=kind==='sales', key=sales?'client':'provider'
-    const people=new Map(rows.map(r=>[norm(r[key]),r[key]]))
+    const people=sales?catalog('client'):new Map(rows.map(r=>[norm(r[key]),r[key]]))
+    if(sales){
+      for(const fieldName of ['client','product']){
+        const list=el('list-'+fieldName)
+        list.replaceChildren(...Array.from(catalog(fieldName).values(),v=>new Option(v,v)))
+      }
+    }
     const filter=el('personFilter'), form=el('ledgerForm'), add=el('newRecord')
     el('personLabel').textContent=sales?'Cliente':'Prestador de servicios'
     filter.replaceChildren(new Option(sales?'Todos los clientes':'Todos los prestadores',''))
@@ -544,7 +691,7 @@ const ledger = (() => {
     if(kind==='stock')return open('stock',activeWarehouse)
     open(kind,el('personFilter').value?norm(r.client||r.provider):'')
     render()
-    receipt(r)
+    if(kind!=='sales')receipt(r)
   }
   function detail(r){
     return ['date',...fields[r.kind],'note'].filter(k=>r[k]).map(k=>labels[k]+' · '+(['price','amount'].includes(k)?money(r[k]):r[k])).join('\n')+
