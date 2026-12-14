@@ -15,6 +15,10 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 #posFrame{display:block;width:calc(100% + 32px);height:calc(100dvh - 120px);min-height:560px;border:0;margin:0 -16px;background:#0c0c0b}
 @media(min-width:680px){.module-grid{grid-template-columns:repeat(3,1fr)}.module-card{min-height:180px;grid-template-columns:1fr;align-content:start}.module-icon{margin-bottom:12px}}
 
+#warehouseButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;margin-bottom:12px}
+#warehouseButtons button{overflow-wrap:anywhere;font-size:16px;min-height:52px}
+#warehouseButtons [aria-pressed=true]{background:#ddbd94!important;color:#17130f!important}
+#warehouseButtons [aria-pressed=true]::before{content:"✓ "}
 #stockTabs{display:flex;gap:6px;margin:16px 0}
 #stockTabs button{flex:1;padding:14px 2px;font-size:15px}
 #stockTabs [aria-pressed=true],#chat button[type=submit]{background:#ddbd94!important;color:#17130f!important}
@@ -54,7 +58,7 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <button class="btn" onclick="show('appHome')">← Inicio</button>
 <h2 id="ledgerTitle"></h2><div class="notice">Guardado local · Sin sincronización</div>
 <div id="warehousePanel" class="hidden">
-<label id="warehouseChoice">Bodega activa<select id="warehouseSelect"></select></label>
+<div id="warehouseChoice"><h3>Mis bodegas</h3><div id="warehouseButtons" role="group" aria-label="Seleccionar bodega"></div></div>
 <button class="btn" id="addWarehouse">＋ Crear otra bodega</button>
 <form id="warehouseForm" class="item">
 <label>Nombre de la bodega<input id="warehouseName" required maxlength="80" placeholder="Ej. Bodega Norte"></label>
@@ -342,7 +346,7 @@ const ledger = (() => {
     }
   }
   let activeWarehouse=''
-  const picker=el('warehouseSelect'), createForm=el('warehouseForm')
+  const picker=el('warehouseButtons'), createForm=el('warehouseForm')
   function warehouses(){
     const names=new Map()
     for(const r of read()){
@@ -352,15 +356,27 @@ const ledger = (() => {
   }
   function chooseWarehouse(){
     const names=warehouses()
-    picker.replaceChildren(...Array.from(names.values(),name=>new Option(name,name)))
-    activeWarehouse=names.get(norm(activeWarehouse))||picker.value
-    picker.value=activeWarehouse
+    activeWarehouse=names.get(norm(activeWarehouse))||names.values().next().value||''
+    picker.replaceChildren()
+    for(const name of names.values()){
+      const button=document.createElement('button')
+      button.type='button'
+      button.className='btn'
+      button.textContent=name
+      button.setAttribute('aria-pressed',String(name===activeWarehouse))
+      button.onclick=()=>{
+        if(name===activeWarehouse)return
+        activeWarehouse=name
+        open('stock')
+        picker.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+      }
+      picker.append(button)
+    }
     el('warehouseChoice').classList.toggle('hidden',!activeWarehouse)
     el('addWarehouse').classList.toggle('hidden',!activeWarehouse)
     createForm.classList.toggle('hidden',!!activeWarehouse)
     createForm.reset()
   }
-  picker.onchange=()=>{activeWarehouse=picker.value;open('stock')}
   el('addWarehouse').onclick=()=>{
     createForm.classList.toggle('hidden')
     if(!createForm.classList.contains('hidden'))el('warehouseName').focus()
@@ -369,7 +385,7 @@ const ledger = (() => {
     e.preventDefault()
     const warehouse=el('warehouseName').value.trim().replace(/\s+/g,' ')
     if(!warehouse)return alert('Escribe un nombre para la bodega.')
-    if(warehouses().has(norm(warehouse)))return alert('Ya existe esa bodega. Elígela en la lista.')
+    if(warehouses().has(norm(warehouse)))return alert('Ya existe esa bodega. Pulsa su botón en Mis bodegas.')
     const r={kind:'warehouse',id:uid(),created:Date.now(),date:today(),warehouse}
     try{localStorage.setItem(prefix+r.id,JSON.stringify(r))}
     catch{return alert('No se pudo guardar la bodega. Revisa el espacio disponible.')}
