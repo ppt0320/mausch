@@ -15,13 +15,15 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 #posFrame{display:block;width:calc(100% + 32px);height:calc(100dvh - 120px);min-height:560px;border:0;margin:0 -16px;background:#0c0c0b}
 @media(min-width:680px){.module-grid{grid-template-columns:repeat(3,1fr)}.module-card{min-height:180px;grid-template-columns:1fr;align-content:start}.module-icon{margin-bottom:12px}}
 
-#warehouseButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;margin-bottom:12px}
-#warehouseButtons button{overflow-wrap:anywhere;font-size:16px;min-height:52px}
-#warehouseButtons [aria-pressed=true]{background:#ddbd94!important;color:#17130f!important}
-#warehouseButtons [aria-pressed=true]::before{content:"✓ "}
-#stockTabs{display:flex;gap:6px;margin:16px 0}
-#stockTabs button{flex:1;padding:14px 2px;font-size:15px}
-#stockTabs [aria-pressed=true],#chat button[type=submit]{background:#ddbd94!important;color:#17130f!important}
+#warehouseButtons,#stockTabs{display:grid;gap:10px;margin:16px 0}
+#warehouseButtons button,#stockTabs button,#ledgerTitle{overflow-wrap:anywhere;font-size:17px;min-height:52px}
+#warehouseButtons button{text-align:left}
+#warehouseButtons button::after{content:"›";float:right;color:#ddbd94}
+#inventory div{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:9px 0}
+#inventory div:last-child{border-top:1px solid var(--line);color:#ddbd94;font-weight:bold}
+#ledgerTitle{font-size:22px;min-height:0}
+#stockTabs .primary{margin:0}
+#chat button[type=submit]{background:#ddbd94!important;color:#17130f!important}
 body:has(#chat:not(.hidden)){padding-bottom:0;overflow:hidden}
 body:has(#chat:not(.hidden)) header,body:has(#chat:not(.hidden)) nav{display:none}
 #chat{display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - 14px);padding:10px 0 max(12px,env(safe-area-inset-bottom))}
@@ -58,13 +60,14 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <button class="btn" onclick="show('appHome')">← Inicio</button>
 <h2 id="ledgerTitle"></h2><div class="notice">Guardado local · Sin sincronización</div>
 <div id="warehousePanel" class="hidden">
-<div id="warehouseChoice"><h3>Mis bodegas</h3><div id="warehouseButtons" role="group" aria-label="Seleccionar bodega"></div></div>
-<button class="btn" id="addWarehouse">＋ Crear otra bodega</button>
+<button class="primary" id="addWarehouse">＋ Crear bodega</button>
 <form id="warehouseForm" class="item">
 <label>Nombre de la bodega<input id="warehouseName" required maxlength="80" placeholder="Ej. Bodega Norte"></label>
-<button type="submit" class="primary">Crear bodega</button>
-</form></div>
-<div id="stockTabs" class="hidden"><button class="btn">Entradas</button><button class="btn">Salidas</button><button class="btn">Historial</button></div>
+<button type="submit" class="primary">Guardar</button>
+<button type="button" class="btn" onclick="ledger.open('stock')">Cancelar</button>
+</form><h3>Mis bodegas</h3><div id="warehouseButtons"></div></div>
+<div id="inventory" class="item hidden"></div>
+<div id="stockTabs" class="hidden"><button class="primary">＋ Agregar stock</button><button class="btn">− Registrar salida</button><button class="btn">Historial</button></div>
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
 <div id="records"><h2 id="historyLabel">Historial</h2>
@@ -335,15 +338,46 @@ const ledger = (() => {
     note.focus()
     displayDay(r.date)
   }
-  function stockMode(i){
-    const history=i===2
-    Array.from(el('stockTabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
-    el('ledgerForm').classList.toggle('hidden',history)
-    el('records').classList.toggle('hidden',!history)
-    if(!history){
-      el('ledgerForm').elements.namedItem('type').selectedIndex=i
-      el('ledgerForm').querySelector('button').textContent=i?'Guardar salida':'Guardar entrada'
+  let movement=''
+  function stockView(name,mode){
+    activeWarehouse=name
+    movement=mode
+    const back=el('ledgerPage').firstElementChild
+    el('warehousePanel').classList.toggle('hidden',!!name)
+    el('inventory').classList.toggle('hidden',!name)
+    el('stockTabs').classList.toggle('hidden',!name||!!mode)
+    el('records').classList.toggle('hidden',mode!=='Historial')
+    el('ledgerForm').classList.toggle('hidden',!['Entrada','Salida'].includes(mode))
+    back.textContent=mode?'← '+name:name?'← Mis bodegas':'← Inicio'
+    back.onclick=()=>mode?open('stock',name):name?open('stock'):show('appHome')
+    if(!name)return chooseWarehouse()
+    rows=currentRows()
+    el('ledgerTitle').textContent=name
+    const totals=balances(rows)
+    const products=new Map(rows.map(r=>[group(r),r.product]))
+    const fmtQty=n=>(n/1000).toLocaleString('es-MX')
+    const lines=Array.from(products,([key,p])=>'<div><span>'+esc(p)+'</span><b>'+fmtQty(totals.get(key))+'</b></div>')
+    el('inventory').innerHTML='<strong>Existencias actuales</strong>'+lines.join('')+
+      '<div><span>Total</span><span>'+fmtQty([...totals.values()].reduce((a,b)=>a+b,0))+'</span></div>'
+    const actions=el('stockTabs').children
+    ;['Entrada','Salida','Historial'].forEach((action,i)=>actions[i].onclick=()=>open('stock',name,action))
+    actions[1].disabled=![...totals.values()].some(n=>n>0)
+    actions[1].style.opacity=actions[1].disabled?'.5':'1'
+    if(!mode)return
+    if(mode==='Historial'){
+      el('historyLabel').textContent='Historial de movimientos'
+      el('ledgerDay').value=el('ledgerSearch').value=''
+      el('ledgerSearch').oninput=el('ledgerDay').onchange=render
+      return render()
     }
+    const out=mode==='Salida'
+    el('entryFields').innerHTML='<h3>'+(out?'Registrar salida':'Agregar stock')+'</h3>'+
+      (out?'<label>Producto<select name="product" required><option value="">Seleccionar producto</option>'+
+        [...products].filter(([k])=>totals.get(k)>0).map(([,p])=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join('')+
+        '</select></label>':field('product'))+field('qty')+(out?field('client'):'')+field('date')
+    el('entryTotal').textContent=''
+    el('ledgerForm').querySelector('button').textContent=out?'Guardar salida':'Guardar entrada'
+    el('ledgerForm').onsubmit=submit
   }
   let activeWarehouse=''
   const picker=el('warehouseButtons'), createForm=el('warehouseForm')
@@ -356,25 +390,17 @@ const ledger = (() => {
   }
   function chooseWarehouse(){
     const names=warehouses()
-    activeWarehouse=names.get(norm(activeWarehouse))||names.values().next().value||''
     picker.replaceChildren()
     for(const name of names.values()){
       const button=document.createElement('button')
       button.type='button'
       button.className='btn'
       button.textContent=name
-      button.setAttribute('aria-pressed',String(name===activeWarehouse))
-      button.onclick=()=>{
-        if(name===activeWarehouse)return
-        activeWarehouse=name
-        open('stock')
-        picker.querySelector('[aria-pressed=true]').focus({preventScroll:true})
-      }
+      button.onclick=()=>open('stock',name)
       picker.append(button)
     }
-    el('warehouseChoice').classList.toggle('hidden',!activeWarehouse)
-    el('addWarehouse').classList.toggle('hidden',!activeWarehouse)
-    createForm.classList.toggle('hidden',!!activeWarehouse)
+    if(!names.size)picker.textContent='Crea tu primera bodega para empezar.'
+    createForm.classList.add('hidden')
     createForm.reset()
   }
   el('addWarehouse').onclick=()=>{
@@ -389,44 +415,32 @@ const ledger = (() => {
     const r={kind:'warehouse',id:uid(),created:Date.now(),date:today(),warehouse}
     try{localStorage.setItem(prefix+r.id,JSON.stringify(r))}
     catch{return alert('No se pudo guardar la bodega. Revisa el espacio disponible.')}
-    activeWarehouse=warehouse
     open('stock')
-    stockMode(0)
   }
   function currentRows(){
     return read().filter(r=>r.kind===kind&&(kind!=='stock'||norm(r.warehouse)===norm(activeWarehouse)))
   }
-  function open(next){
+  function open(next,name='',mode=''){
     if(next==='diary'){
       show('chat')
       window.scrollTo(0,0)
       return displayDay(note.value?dateBox.value:today())
     }
     kind=next
-    try {
-      if(kind==='stock')chooseWarehouse()
-      rows=currentRows()
-    } catch { return alert('No se pudo leer el historial local.') }
     show('ledgerPage')
+    window.scrollTo(0,0)
     el('ledgerTitle').textContent=titles[kind]
-    el('warehousePanel').classList.toggle('hidden',kind!=='stock')
-    if(kind==='stock'&&!activeWarehouse){
-      for(const id of ['stockTabs','ledgerForm','records'])el(id).classList.add('hidden')
-      window.scrollTo(0,0)
-      return
-    }
-    el('entryFields').innerHTML=['date',...fields[kind],'note'].filter(k=>k!=='warehouse').map(field).join('')
-    const stock=kind==='stock'
-    el('stockTabs').classList.toggle('hidden',!stock)
+    if(kind==='stock')return stockView(name,mode)
+    const back=el('ledgerPage').firstElementChild
+    back.textContent='← Inicio'
+    back.onclick=()=>show('appHome')
+    for(const id of ['stockTabs','inventory','warehousePanel'])el(id).classList.add('hidden')
+    rows=currentRows()
+    el('entryFields').innerHTML=['date',...fields[kind],'note'].map(field).join('')
     el('records').classList.remove('hidden')
     el('ledgerForm').classList.remove('hidden')
     el('ledgerForm').querySelector('button').textContent='Guardar registro'
-    el('historyLabel').textContent=stock?'Movimientos en orden cronológico':'Historial'
-    if(stock){
-      el('ledgerForm').elements.namedItem('type').parentElement.classList.add('hidden')
-      Array.from(el('stockTabs').children).forEach((b,i)=>b.onclick=()=>stockMode(i))
-      stockMode(2)
-    }
+    el('historyLabel').textContent='Historial'
     el('ledgerSearch').value=''
     el('ledgerDay').value=kind==='diary'?today():''
     el('ledgerForm').onsubmit=submit
@@ -447,6 +461,7 @@ const ledger = (() => {
     if(kind==='stock'){
       if(!activeWarehouse)return
       r.warehouse=activeWarehouse
+      r.type=movement
     }
     for(const [k,v] of new FormData(event.target)){
       r[k]=v.trim()
@@ -457,6 +472,7 @@ const ledger = (() => {
       validate(rows,r)
       localStorage.setItem(prefix+r.id,JSON.stringify(r))
     } catch(error){ return alert('No se guardó. '+error.message) }
+    if(kind==='stock')return open('stock',activeWarehouse)
     open(kind)
     el('ledgerDay').value=kind==='diary'?r.date:''
     render()
@@ -479,7 +495,7 @@ const ledger = (() => {
     let summary=''
     if(kind==='sales'){
       summary=['Contado','Crédito'].map(p=>p+' · '+money(filtered.filter(r=>r.payment===p).reduce((s,r)=>s+value(r),0)/100)).join('\n')
-    } else if(kind!=='diary'){
+    } else if(kind==='debts'){
       const totals=balances(rows)
       const names=new Map(filtered.map(r=>[group(r),kind==='stock'?r.warehouse+' / '+r.product:r.provider]))
       summary=[...names].map(([k,name])=>name+' · '+(kind==='stock'?totals.get(k)/1000:money(totals.get(k)/100))).join('\n')
@@ -488,13 +504,25 @@ const ledger = (() => {
     el('ledgerTotals').textContent=summary
     const list=el('ledgerHistory')
     list.textContent=filtered.length?'':'Sin registros para esta selección.'
+    let previousDay=''
     for(const r of (kind==="stock"?filtered:filtered.reverse())){
       const card=document.createElement('article')
       card.className='item'
-      card.textContent=detail(r)
+      if(kind==='stock'){
+        if(previousDay!==r.date){
+          const heading=document.createElement('h3')
+          heading.textContent=new Date(r.date+'T12:00:00').toLocaleDateString('es-MX',{dateStyle:'long'})
+          list.append(heading)
+          previousDay=r.date
+        }
+        const title=document.createElement('strong')
+        title.style.color=r.type==='Entrada'?'#86d7a8':'#ff9797'
+        title.textContent=r.type+'   '+(r.type==='Entrada'?'+':'−')+r.qty
+        card.append(title,'\n'+r.product+(r.client?'\nCliente · '+r.client:'')+(r.note?'\n'+r.note:'')+'\n'+new Date(r.created).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}))
+      }else card.textContent=detail(r)
       if(kind!=='diary'){
         const button=document.createElement('button')
-        button.textContent='Ver comprobante'
+        button.textContent=kind==='stock'?'Ver recibo':'Ver comprobante'
         button.onclick=()=>receipt(r)
         card.append(document.createElement('br'),button)
       }
