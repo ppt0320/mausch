@@ -192,6 +192,21 @@ body{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .stat,.rline>*,.boxcard .row>*{min-width:0;overflow-wrap:anywhere}
 #chat{min-height:0}
 #chat #messages{min-height:0}
+</style><style>
+.recordPair{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
+.recordPair>:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+body button.eraseOne,#supplierList button.eraseOne,#inventory button.eraseOne{border:0!important;background:none!important;color:#ff9690!important;padding:8px 3px!important;font:500 13px -apple-system,BlinkMacSystemFont,sans-serif!important;flex:none;min-height:42px;width:auto;cursor:pointer}
+#inventory div{align-items:center}
+#inventory div span{flex:1}
+#inventory div:not(:last-child){padding:0}
+#chat #messages article{gap:5px}
+#chat #messages article time{white-space:normal;min-width:44px}
+#salesPanel .recordPair{min-width:0}
+#salesPanel{grid-template-columns:minmax(0,1fr)}
+#warehouseButtons button.eraseOne::after{content:none}
+#warehouseButtons .recordPair button:first-child{width:auto}
+#results>div{flex-wrap:wrap}
+#results .stockRow{overflow-wrap:anywhere}
 </style></head><body data-page="appHome">
 <header><strong class="brand">MAU$ch</strong><button class="btn" id="backupMenu" onclick="show('backups')">Respaldo</button></header><main>
 <section id="hub" class="hidden"><div class="localLinks"><button id="returnModule">← Regresar</button><button onclick="show('appHome')">Inicio</button></div><button id="cashReport" class="btn hidden" onclick="show('reports')">Comprobantes de caja</button>
@@ -343,12 +358,12 @@ async function load(){db=await openDB();boxes=await all('boxes');items=await all
 document.addEventListener('online',()=>{if(authUser&&authIdentity?.linked){syncNow({quiet:true});syncPOSNow({quiet:true})}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authUser&&authIdentity?.linked){syncNow({quiet:true});syncPOSNow({quiet:true})}});
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function fmt(d){return new Date(d+'T12:00:00').toLocaleDateString('es-MX')}function boxMoves(id){return items.filter(x=>x.boxId===id&&!x.deletedAt)}function sums(id){let a=boxMoves(id),inc=a.filter(x=>x.kind==='entrada').reduce((s,x)=>s+x.amount,0),out=a.filter(x=>x.kind==='salida').reduce((s,x)=>s+x.amount,0),b=boxes.find(z=>z.id===id);return{inc:inc+(b?.opening||0),out,balance:(b?.opening||0)+inc-out,activityIn:inc}}
-function renderHome(){ledger.dashboard();let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><details class="fold" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()"><summary>Opciones de caja</summary><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00 MXN'}</div>`}<button class="closebox danger" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></details></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
+function renderHome(){ledger.dashboard();let visibleBoxes=boxes.filter(b=>!b.deletedAt),total=visibleBoxes.reduce((s,b)=>s+sums(b.id).balance,0),inc=visibleBoxes.reduce((s,b)=>s+sums(b.id).inc,0),out=visibleBoxes.reduce((s,b)=>s+sums(b.id).out,0);document.getElementById('grandTotal').textContent=money(total);document.getElementById('allIn').textContent=money(inc);document.getElementById('allOut').textContent=money(out);document.getElementById('boxes').innerHTML=visibleBoxes.filter(b=>!(b.id===DEFAULT_BOX&&b.name==='Caja inicial'&&Number(b.opening)===0&&!boxMoves(b.id).length&&visibleBoxes.some(z=>z.id!==DEFAULT_BOX))).sort((a,b)=>Number(!!a.closedAt)-Number(!!b.closedAt)).map(b=>{let s=sums(b.id),closed=!!b.closedAt,canClose=!closed&&Math.abs(s.balance)<0.000001;return `<div class="boxcard ${closed?'closed':''}" role="button" tabindex="0" onclick="openBox('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBox('${b.id}')}"><div class="row"><div><b>${esc(b.name)}</b><div class="meta">${esc(b.note||'')}</div><span class="status ${closed?'closed':''}">${closed?'CERRADA':'ACTIVA'}</span></div><b class="${s.balance<0?'red':s.balance===0?'':'green'}">${money(s.balance)}</b></div><details class="fold" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()"><summary>Opciones de caja</summary><div class="meta">Fondo inicial: ${money(b.opening)} · Entradas adicionales: ${money(s.activityIn)} · Gastos: ${money(s.out)}</div><button class="btn" onclick="event.stopPropagation();openBox('${b.id}')">Ver caja</button>${closed?`<button class="closebox reopen" onclick="event.stopPropagation();reopenBox('${b.id}')">Reabrir caja</button>`:`<button class="closebox" ${canClose?'':'disabled'} onclick="event.stopPropagation();closeBox('${b.id}')">Finalizar / cerrar caja</button><div class="meta">${canClose?'Saldo en cero: lista para cerrar':'Para cerrar, el saldo debe estar exactamente en $0.00 MXN'}</div>`}</details><button class="eraseOne" onclick="event.stopPropagation();deleteBox('${b.id}')">Borrar caja</button></div>`}).join('')||'<div class="empty">Crea tu primera caja.</div>';document.getElementById('recent').innerHTML=items.filter(x=>!x.deletedAt).slice(0,5).map(moveCard).join('')||'<div class="empty">Todavía no hay movimientos.</div>'}
 function shortDay(date){const [y,m,d]=date.split('-');return d+'/'+m+'/'+y.slice(-2)}
 function moveCard(x){
   const b=boxes.find(z=>z.id===x.boxId), incoming=x.kind==='entrada'
-  return `<details class="cashLine"><summary class="stockRow ${incoming?'':'outgoing'}"><span>${incoming?'Entrada +':'Salida −'}${money(x.amount)} · ${esc(x.concept)} · ${esc(b?.name||'Caja')}</span><time>${esc(shortDay(x.date))}</time></summary>
-  <div class="item">${x.note?'<div class="meta">'+esc(x.note)+'</div>':''}<button onclick="editMove('${x.id}')">Editar</button><button class="danger" onclick="deleteMove('${x.id}')">Borrar</button></div></details>`
+  return `<div class="recordPair"><details class="cashLine"><summary class="stockRow ${incoming?'':'outgoing'}"><span>${incoming?'Entrada +':'Salida −'}${money(x.amount)} · ${esc(x.concept)} · ${esc(b?.name||'Caja')}</span><time>${esc(shortDay(x.date))}</time></summary>
+  <div class="item">${x.note?'<div class="meta">'+esc(x.note)+'</div>':''}<button onclick="editMove('${x.id}')">Editar</button></div></details><button class="eraseOne" onclick="deleteMove('${x.id}')">Borrar</button></div>`
 }
 let posFrameReady=false,posRequestedAction=null;
 function show(id,btn){document.body.dataset.page=id;delete document.getElementById('receiptView').dataset.origin;['backups','hub','chat','ledgerPage','appHome','home','boxDetail','form','boxForm','reports','posApp','receiptView','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='home')renderHome();if(id==='reports')renderReports();if(id==='appHome')renderHome()}
@@ -514,6 +529,7 @@ const ledger = (() => {
       time.textContent=new Date(r.created).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})
       bubble.append(time)
       action(bubble,'⋯',()=>editRecord(r),'btn').setAttribute('aria-label','Editar o borrar nota')
+      deleteControl(bubble,r,'',null,true)
       list.append(bubble)
     }
     el('noteCount').textContent=notes.length===1?'1 nota':notes.length+' notas'
@@ -568,6 +584,12 @@ const ledger = (() => {
     const lines=Array.from(products,([key,p])=>'<div><span>'+esc(p)+'</span><b>'+fmtQty(totals.get(key))+'</b></div>')
     el('inventory').innerHTML='<strong>Existencias</strong>'+lines.join('')+
       '<div><span>Total</span><span>'+fmtQty([...totals.values()].reduce((a,b)=>a+b,0))+'</span></div>'
+    if(!mode){
+      const catalogRows=read().filter(x=>related('product',x)&&norm(x.warehouse)===norm(name))
+      Array.from(products.keys()).forEach((key,i)=>{
+        deleteControl(el('inventory').children[i+1],catalogRows.find(r=>group(r)===key),'product',()=>open('stock',name),true)
+      })
+    }
     const actions=el('stockTabs').children
     ;['Producto','Entrada','Salida','Historial'].forEach((action,i)=>actions[i].onclick=()=>open('stock',name,action))
     actions[1].disabled=!products.size
@@ -629,6 +651,7 @@ const ledger = (() => {
       button.textContent=name+' · '+(sumOf(stockRows,value)/1000).toLocaleString('es-MX')+' uds.'
       button.onclick=()=>open('stock',name)
       picker.append(button)
+      deleteControl(button,read().find(x=>related('warehouse',x)&&norm(x.warehouse)===norm(name)),'warehouse',()=>open('stock'))
     }
     if(!names.size)picker.textContent='Crea tu primera bodega para empezar.'
     createForm.classList.add('hidden')
@@ -701,6 +724,7 @@ const ledger = (() => {
   }
   function directory(key,create=false){
     const clients=key==='client', names=catalog(key)
+    const type='sale_'+key,entries=read().filter(x=>related(type,x))
     const panel=salesPage(clients?'Lista de clientes':'Productos de venta')
     const label=clients?'Crear cliente':'Agregar producto'
     const toggle=action(panel,'＋ '+label,()=>directory(key,true),'primary')
@@ -730,6 +754,7 @@ const ledger = (() => {
         row.textContent=name
         panel.append(row)
       }
+      deleteControl(panel.lastElementChild,entries.find(x=>norm(x[key])===id),type,()=>directory(key))
     }
     if(!names.size)panel.append(clients?'Sin clientes registrados.':'Sin productos registrados.')
   }
@@ -745,12 +770,13 @@ const ledger = (() => {
     panel.append(sum?'Total por cobrar · '+money(sum/100):'No hay clientes con deuda.')
   }
   const numberText=n=>Number(n).toLocaleString('es-MX',{maximumFractionDigits:3})
-  function deliveries(panel,data){
+  function deliveries(panel,data,after=null){
     for(const r of data){
       const unit=money(r.price)
       const description=numberText(r.qty)+' '+r.product+' a '+unit+' = '+money(value(r)/100)+' '+shortDay(r.date)
       const b=action(panel,description,()=>receipt(r),'delivery')
       b.setAttribute('aria-label',description+' · '+r.payment)
+      deleteControl(b,r,'',after)
     }
   }
   function accountView(name,fromDebt){
@@ -762,13 +788,17 @@ const ledger = (() => {
     const purchased=sumOf(purchases,value)
     const lines=document.createElement('div')
     panel.append(lines)
-    deliveries(lines,purchases)
+    const reloadAccount=()=>catalog('client').has(id)?accountView(name,fromDebt):directory('client')
+    deliveries(lines,purchases,reloadAccount)
     const payments=account.history.filter(r=>r.kind==='collection')
     if(payments.length){
       const heading=document.createElement('strong')
       heading.textContent='Abonos'
       panel.append(heading)
-      for(const r of payments)action(panel,'− '+money(r.amount)+(r.note?' '+r.note:'')+' '+shortDay(r.date),()=>receipt(r),'stockRow')
+      for(const r of payments){
+        const entry=action(panel,'− '+money(r.amount)+(r.note?' '+r.note:'')+' '+shortDay(r.date),()=>receipt(r),'stockRow')
+        deleteControl(entry,r,'',reloadAccount)
+      }
     }
     panel.append(balance)
     const accountTotals=document.createElement('details')
@@ -870,7 +900,8 @@ const ledger = (() => {
         suppliers.append(banner)
         for(const [id,label] of people){
           const due=balancesByName.get(JSON.stringify([id]))||0
-          action(suppliers,label+'   ·   '+mx(due)+'   ›',()=>open('debts',id),'btn')
+          const supplier=action(suppliers,label+'   ·   '+mx(due)+'   ›',()=>open('debts',id),'btn')
+          deleteControl(supplier,rows.find(x=>norm(x.provider)===id),'provider',()=>open('debts'))
         }
       }else{
         back.textContent='← Prestadores'
@@ -1017,6 +1048,7 @@ const ledger = (() => {
           const text=(out?'−  ':'')+numberText(r.qty)+(r.client?' a '+r.client:'')+' el '+shortDay(r.date)
           const line=action(list,text,()=>receipt(r),out?'stockRow outgoing':'stockRow')
           line.setAttribute('aria-label',r.type+' '+text+' · '+r.product)
+          deleteControl(line,r,'',()=>open('stock',activeWarehouse,'Historial'))
         }
         subtotal((day||query?'Cambio neto: ':'Total: ')+numberText(sumOf(records,value)/1000))
       }
@@ -1040,7 +1072,8 @@ const ledger = (() => {
     filtered.forEach((r,i)=>{
       const paid=r.type==='Abono'
       const line=(paid?'−  ':'')+money(r.amount)+' '+r.concept+' '+shortDay(r.date)
-      action(list,line,()=>receipt(r),paid?'stockRow paymentLine':'stockRow debtLine')
+      const entry=action(list,line,()=>receipt(r),paid?'stockRow paymentLine':'stockRow debtLine')
+      deleteControl(entry,r,'',()=>open('debts',read().some(x=>x.kind==='debts'&&norm(x.provider)===person)?person:''))
       balance+=value(r)
       if(filtered[i+1]?.type!==r.type)subtotal((day||query?'Cambio neto: ':'Total: ')+money(balance/100))
     })
@@ -1165,7 +1198,11 @@ const ledger = (() => {
       const stamp=document.createElement('small')
       stamp.textContent=shortDay(r.date)+' · '+new Date(r.created||0).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})
       b.append(stamp,label)
-      if(!report)action(line,'Editar',()=>editRecord(r),'btn')
+      if(!report){
+        action(line,'Editar',()=>editRecord(r),'btn')
+        if(r.kind==='cash')action(line,'Borrar',async()=>{currentBox=null;await deleteMove(r.id);refreshHub()},'eraseOne')
+        else deleteControl(line,r,'',null,true)
+      }
       results.append(line)
       exportRows.push([r.date,label,r.kind==='diary'?'':r.note||''])
     }
@@ -1222,7 +1259,19 @@ const ledger = (() => {
       totals.set(key,n)
     }
   }
-  function editRecord(r,type=''){
+  function deleteControl(node,record,type='',after=null,inline=false){
+    if(!record)return
+    let holder=node
+    if(!inline){
+      holder=document.createElement('div')
+      holder.className='recordPair'
+      node.replaceWith(holder)
+      holder.append(node)
+    }
+    const button=action(holder,'Borrar',()=>editRecord(record,type,after||true),'eraseOne')
+    button.title='Borrar '+(type?record[catalogs[type][1]]:titles[record.kind]||'registro')
+  }
+  function editRecord(r,type='',direct=false){
     if(r.kind==='cash'){
       el('changeTitle').textContent='Movimiento de caja'
       el('editFields').textContent=describe(r)
@@ -1265,7 +1314,10 @@ const ledger = (() => {
       }
       const before=all.filter(x=>edits.has(x.id))
       if(!before.length||!all.some(x=>x.id===r.id&&JSON.stringify(x)===JSON.stringify(r)))return alert('El registro cambió. Vuelve a abrirlo.')
-      if(remove&&!confirm('¿Borrar '+(cat?r[cat[1]]+' y sus datos relacionados':'este registro')+'? Se eliminarán '+before.length+' registros.'))return
+      if(remove){
+        const what=cat?cat[0]+' «'+r[cat[1]]+'» y todos sus datos relacionados':describe(r)+' · '+shortDay(r.date)
+        if(!confirm('¿Borrar '+what+'?\nRegistros que se eliminarán: '+before.length))return
+      }
       if(!remove&&edits.size>1&&!confirm('¿Aplicar el nuevo nombre a '+edits.size+' registros?'))return
       try{
         verify(all.map(x=>edits.has(x.id)?edits.get(x.id):x).filter(Boolean))
@@ -1279,7 +1331,8 @@ const ledger = (() => {
           throw e
         }
       }catch(e){return alert(e.message)}
-      modal.close()
+      if(modal.open)modal.close()
+      if(typeof direct==='function')return direct()
       if(!el('chat').classList.contains('hidden'))return displayDay(remove?r.date:patch.date)
       if(catalogMode)return manage()
       if(!el('hub').classList.contains('hidden')){
@@ -1291,6 +1344,7 @@ const ledger = (() => {
       open(r.kind==='collection'?'sales':r.kind)
     }
     editor.onsubmit=e=>{e.preventDefault();apply(false)}
+    if(direct)return apply(true)
     el('erase').onclick=()=>apply(true)
     modal.showModal()
   }
