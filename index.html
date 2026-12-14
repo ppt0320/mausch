@@ -279,7 +279,12 @@ body button.eraseOne,#supplierList button.eraseOne,#inventory button.eraseOne{bo
 <p id="backupMessage" role="status"></p>
 <details class="fold"><summary>Más opciones</summary><button class="btn" onclick="show('settings')">Cuenta y sincronización</button></details>
 </section><section id="settings" class="hidden"><div id="today" class="muted"></div><p class="notice" id="syncIndicator"></p><div class="row settings-heading"><h2>Cuenta y sincronización</h2><button class="btn" type="button" onclick="show('appHome')">← Inicio</button></div><p class="notice">Vincula tu cuenta existente una sola vez o crea un ID. Después, inicia con el mismo ID y contraseña en Mac y iPhone.</p><div class="item"><div id="authStatus" class="notice">Usa tu ID y contraseña para sincronizar.</div><form id="authForm"><label>ID de MAU$</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" required placeholder="Tu ID"><label>Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="Mínimo 12 caracteres"><button class="primary">Iniciar sesión</button><div class="row"><button class="btn" type="button" onclick="showAuthPanel('register')">Crear cuenta</button><button class="btn" type="button" onclick="showAuthPanel('recover')">Recuperar contraseña</button></div><button class="small" type="button" onclick="showAuthPanel('legacy')">Vincular cuenta existente</button></form><form id="registerPanel" class="hidden"><h3>Crear cuenta</h3><label>Elige tu ID</label><input id="registerUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="registerPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><p class="notice">Al crear la cuenta aparecerá un código de recuperación. Guárdalo fuera de la app.</p><button class="primary">Crear cuenta</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="recoverPanel" class="hidden"><h3>Recuperar cuenta</h3><label>ID de MAU$</label><input id="recoverUsername" autocomplete="username" required><label>Código de recuperación</label><input id="recoveryCode" autocomplete="one-time-code" required><label>Nueva contraseña</label><input id="recoverPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Cambiar contraseña</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="legacyPanel" class="hidden"><h3>Vincular cuenta existente</h3><p class="notice">El correo solo confirma una vez que esta cuenta es tuya. Después sincronizas Mac y iPhone con tu ID y contraseña.</p><label>Correo de la cuenta actual</label><input id="legacyEmail" type="email" autocomplete="email" required><button class="primary">Enviar enlace para vincular</button><button class="small" type="button" onclick="showAuthPanel('login')">Regresar</button></form><form id="linkPanel" class="hidden"><h3>Termina de configurar tu cuenta</h3><p class="notice">Estás conectado a tu cuenta actual. Elige un ID y una contraseña; tus datos seguirán ligados a esta misma cuenta.</p><label>Elige tu ID</label><input id="linkUsername" autocomplete="username" minlength="3" maxlength="24" required><label>Contraseña</label><input id="linkPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="primary">Guardar ID y contraseña</button></form><button class="btn hidden" id="signOutBtn" onclick="signOut()">Cerrar sesión</button><p class="notice">Las cajas y movimientos se autorizan con tu cuenta. En iPhone y Mac, inicia con el mismo ID para sincronizarlos.</p><div id="syncStatus" class="notice"></div><button class="btn" id="syncBtn" onclick="syncNow()" disabled>Sincronizar ahora</button><label><input id="approveInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo incluir las cajas de este dispositivo</label><h3>Ventas e inventario anteriores</h3><div id="posSyncStatus" class="notice">Solo corresponde a la versión anterior.</div><button class="btn" type="button" onclick="syncPOSNow({manual:true})">Sincronizar ventas e inventario</button><label><input id="approvePOSInitialSync" type="checkbox" style="width:auto;margin-right:8px">Revisé un respaldo y autorizo elegir la copia para ventas e inventario</label></div><h2>Respaldo y datos</h2><p class="notice">Las cajas, movimientos y comprobantes se guardan primero en este dispositivo. Descarga respaldos y guárdalos en Archivos o iCloud Drive.</p><button class="primary" onclick="backup()">Descargar respaldo completo JSON</button><label class="btn" style="display:block;text-align:center;margin-top:12px">Restaurar respaldo JSON<input type="file" accept="application/json" onchange="restore(event)"></label><p class="notice">No borres los datos del sitio. La actualización conserva la base local existente y asigna los movimientos anteriores a una caja llamada Caja inicial. Se permiten saldos negativos y los gastos e ingresos se registran desde botones independientes.</p></section><dialog id="recoveryDialog" class="photo-modal"><h2>Guarda tu código de recuperación</h2><p class="notice">Solo se muestra ahora. Anótalo en un lugar seguro; permite cambiar la contraseña si la olvidas.</p><div id="recoveryCodeDisplay" style="font-family:ui-monospace,monospace;font-size:18px;overflow-wrap:anywhere;padding:14px;background:var(--bg);border-radius:10px"></div><button class="btn" type="button" onclick="copyRecoveryCode()">Copiar código</button><button class="primary" type="button" onclick="document.getElementById('recoveryDialog').close()">Ya lo guardé</button></dialog>
-</main><dialog id="photoModal" class="photo-modal" onclick="if(event.target===this)this.close()"><img id="photoModalImage" alt="Comprobante de la caja"><button class="btn" onclick="document.getElementById('photoModal').close()">Cerrar</button></dialog><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+</main><dialog id="photoModal" class="photo-modal" onclick="if(event.target===this)this.close()"><img id="photoModalImage" alt="Comprobante de la caja"><button class="btn" onclick="document.getElementById('photoModal').close()">Cerrar</button></dialog><script>
+if(location.hash.startsWith('#cuenta-k=')){
+  window.pendingStatement=location.hash.slice(10)
+  history.replaceState(null,'',location.pathname+location.search)
+}
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 
 <script>const SUPABASE_URL='https://raaepyxmeihvnqzuevyr.supabase.co',SUPABASE_KEY='sb_publishable_J2ndyfne34VbKLSjdfVyNw_pQKN-2Tc',sbClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY),DB='maus-local-v1',DEFAULT_BOX='caja-inicial';let db,boxes=[],items=[],currentBox=null,photoData=null,lastReceipt='',authUser=null,authIdentity=null,dbReady=false,deviceLinked=false,syncingPromise=null,syncTimer=null,realtimeChannel=null,activeAuthId=null,applyingRemote=false,galleryItems=[];const money=n=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(n)||0).replace(/\.00$/,'');const today=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};const uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 function openDB(){return new Promise((resolve,reject)=>{let q=indexedDB.open(DB,2);q.onupgradeneeded=()=>{let d=q.result;if(!d.objectStoreNames.contains('boxes'))d.createObjectStore('boxes',{keyPath:'id'});if(!d.objectStoreNames.contains('moves'))d.createObjectStore('moves',{keyPath:'id'});let ms=q.transaction.objectStore('moves'),c=ms.openCursor();c.onsuccess=()=>{let cur=c.result;if(cur){let v=cur.value;if(!v.boxId){v.boxId=DEFAULT_BOX;cur.update(v)}cur.continue()}}};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});}
@@ -1383,6 +1388,58 @@ const ledger = (() => {
       download(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}),'MAUS-'+label+'-'+today()+'.json')
       target.textContent='Descarga solicitada. Revisa tus archivos.'
     }catch(e){target.textContent='No se pudo crear el respaldo. '+e.message}
+  }
+  function importStatement(raw){
+    const [provider,year,...lines]=decodeURIComponent(raw).replaceAll('_',' ').split('~')
+    if(!provider.trim()||provider.length>120||!/^20\d\d$/.test(year)||!lines.length||lines.length>300)throw Error('Formato de cuenta inválido.')
+    const start=Date.now()
+    const records=lines.map((line,index)=>{
+      const [md,n,concept]=line.split(',')
+      const date=year+'-'+md.slice(0,2)+'-'+md.slice(2)
+      const amount=Math.abs(Number(n))*1000
+      if(!/^\d{4}$/.test(md)||new Date(date).toISOString().slice(0,10)!==date||!concept?.trim()||!amount||!Number.isSafeInteger(amount*100))throw Error('Movimiento inválido.')
+      return {kind:'debts',provider,concept,date,amount,type:Number(n)>0?'Deuda':'Abono',id:uid(),created:start+index}
+    })
+    const existing=read().filter(r=>r.kind==='debts'&&norm(r.provider)===norm(provider))
+    const fresh=records.filter(r=>!existing.some(x=>x.date===r.date&&x.type===r.type&&Number(x.amount)===r.amount&&norm(x.concept)===norm(r.concept)))
+    if(!fresh.length){open('debts',norm(provider));return}
+    const total=sumOf(existing.concat(fresh),value)
+    verify(existing.concat(fresh))
+    const dialog=document.createElement('dialog')
+    dialog.style.cssText='width:min(94%,460px);max-height:88dvh;border:1px solid #453b31;border-radius:16px;background:#181716;color:#f4efe7'
+    document.body.append(dialog)
+    const h=document.createElement('h2')
+    h.textContent=provider
+    const summary=document.createElement('p')
+    summary.textContent=fresh.length+' movimientos nuevos · '+year+' · Saldo resultante '+mx(total)
+    const review=document.createElement('details')
+    review.innerHTML='<summary>Revisar movimientos</summary>'
+    for(const r of fresh.sort(compare)){
+      const p=document.createElement('p')
+      p.textContent=shortDay(r.date)+' · '+r.type+' '+money(r.amount)+' · '+r.concept
+      review.append(p)
+    }
+    dialog.append(h,summary,review)
+    action(dialog,'Agregar a Cuentas por pagar',()=>{
+      const saved=[]
+      try{
+        const current=read().filter(r=>r.kind==='debts'&&norm(r.provider)===norm(provider))
+        if(JSON.stringify(current)!==JSON.stringify(existing))throw Error('La cuenta cambió. Abre de nuevo el enlace.')
+        for(const r of fresh){
+          localStorage.setItem(prefix+r.id,JSON.stringify(r))
+          saved.push(r.id)
+        }
+      }catch(e){for(const id of saved)localStorage.removeItem(prefix+id);alert(e.message);return}
+      dialog.close()
+      open('debts',norm(provider))
+    },'primary')
+    action(dialog,'Cancelar',()=>dialog.close(),'btn')
+    dialog.showModal()
+  }
+  if(window.pendingStatement){
+    const data=window.pendingStatement
+    delete window.pendingStatement
+    setTimeout(()=>{try{importStatement(data)}catch(e){alert('No se pudo importar. '+e.message)}},0)
   }
   return {open,exportData,hub,dashboard,saveModule}
 })()
