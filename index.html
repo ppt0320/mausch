@@ -15,6 +15,13 @@ nav{background:#11100ff5!important;border-color:#3b362f!important}nav button{col
 #posFrame{display:block;width:calc(100% + 32px);height:calc(100dvh - 120px);min-height:560px;border:0;margin:0 -16px;background:#0c0c0b}
 @media(min-width:680px){.module-grid{grid-template-columns:repeat(3,1fr)}.module-card{min-height:180px;grid-template-columns:1fr;align-content:start}.module-icon{margin-bottom:12px}}
 
+.stockRow{display:flex;align-items:baseline;gap:8px;text-align:left;background:none;border:0;width:100%;min-height:44px;padding:10px 0;font:inherit;line-height:1.4;color:#69e69c}
+.stockRow.outgoing{color:#ff8080;padding-left:12px}
+.stockRow span{flex:1;overflow-wrap:anywhere}
+.stockRow time{font-size:.9em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stockRow:active{background:#26221e}
+#ledgerHistory .stockTotal{border-top:1px solid var(--line);padding-top:14px;font-size:18px}
+#historyFilters summary{color:#ddbd94;cursor:pointer;padding:10px 0}
 #warehouseButtons,#stockTabs{display:grid;gap:10px;margin:16px 0}
 #warehouseButtons button,#stockTabs button,#ledgerTitle{overflow-wrap:anywhere;font-size:17px;min-height:52px}
 #warehouseButtons button{text-align:left}
@@ -71,8 +78,8 @@ header{gap:10px}.header-side{min-width:0;text-align:right;display:flex;flex-dire
 <form id="ledgerForm"><div id="entryFields"></div><strong id="entryTotal"></strong>
 <button class="primary" type="submit">Guardar registro</button></form>
 <div id="records"><h2 id="historyLabel">Historial</h2>
-<label>Filtrar por fecha<input type="date" id="ledgerDay"></label>
-<input type="search" aria-label="Buscar en el historial" placeholder="Buscar en el historial" id="ledgerSearch">
+<details id="historyFilters"><summary>Buscar o filtrar</summary><label>Filtrar por fecha<input type="date" id="ledgerDay"></label>
+<input type="search" aria-label="Buscar en el historial" placeholder="Buscar en el historial" id="ledgerSearch"></details>
 <p id="ledgerTotals"></p><div id="ledgerHistory"></div></div></section>
 <section id="home" class="hidden"><div class="balance"><div class="muted">TOTAL DISPONIBLE EN TODAS LAS CAJAS</div><div class="amount" id="grandTotal">$0.00</div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="allIn">$0.00</b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="allOut">$0.00</b></div></div></div><div class="row"><h2>Mis cajas</h2><button class="btn" onclick="newBox()">＋ Nueva caja</button></div><div id="boxes"></div><h2>Movimientos recientes</h2><div id="recent"></div></section>
 <section id="boxDetail" class="hidden"><div class="row"><button class="btn" onclick="show('home')">← Caja chica</button><button class="btn" onclick="editBox()">Editar caja</button></div><div class="balance"><div class="muted" id="boxName"></div><div class="amount" id="boxBalance"></div><div class="stats"><div class="stat"><span class="muted">ENTRADAS</span><b class="green" id="boxIn"></b></div><div class="stat"><span class="muted">SALIDAS</span><b class="red" id="boxOut"></b></div></div></div><div class="actions" id="boxActions"><button class="action in" onclick="openMovement('entrada')">＋ Entrada adicional</button><button class="action out" onclick="openMovement('salida')">－ Registrar gasto</button></div><div class="notice" id="boxClosedNotice"></div><div class="row"><h2>Historial de esta caja</h2><button class="btn" onclick="receiptForBox()">Recibo</button></div><div id="boxMoves"></div><h2 id="boxReceiptTitle">Comprobantes de esta caja</h2><div class="notice">Fotos guardadas junto a sus movimientos.</div><div id="boxReceipts" class="receipt-grid"></div></section>
@@ -375,7 +382,8 @@ const ledger = (() => {
     actions[2].style.opacity=actions[2].disabled?'.5':'1'
     if(!mode)return
     if(mode==='Historial'){
-      el('historyLabel').textContent='Historial de movimientos'
+      el('historyLabel').textContent='Historial'
+      el('historyFilters').open=false
       el('ledgerDay').value=el('ledgerSearch').value=''
       el('ledgerSearch').oninput=el('ledgerDay').onchange=render
       return render()
@@ -470,6 +478,7 @@ const ledger = (() => {
     el('ledgerForm').classList.remove('hidden')
     el('ledgerForm').querySelector('button').textContent='Guardar registro'
     el('historyLabel').textContent='Historial'
+    el('historyFilters').open=true
     el('ledgerSearch').value=''
     el('ledgerDay').value=kind==='diary'?today():''
     el('ledgerForm').onsubmit=submit
@@ -533,22 +542,40 @@ const ledger = (() => {
     el('ledgerTotals').textContent=summary
     const list=el('ledgerHistory')
     list.textContent=filtered.length?'':'Sin registros para esta selección.'
-    let previousDay=''
-    for(const r of (kind==="stock"?filtered:filtered.reverse())){
+    if(kind==='stock'){
+      let net=0
+      for(const r of filtered){
+        const incoming=r.type==='Entrada'
+        const line=document.createElement('button')
+        line.className=incoming?'stockRow':'stockRow outgoing'
+        const description=document.createElement('span')
+        description.textContent=(incoming?'+ ':'− ')+Number(r.qty).toLocaleString('es-MX')+' '+r.product+(r.client?' a '+r.client:'')
+        const date=document.createElement('time')
+        date.dateTime=r.date
+        const [y,m,d]=r.date.split('-')
+        date.textContent=d+'/'+m+'/'+y.slice(-2)
+        line.setAttribute('aria-label',r.type+' '+description.textContent+' el '+date.textContent+'. Ver recibo')
+        line.append(description,date)
+        line.onclick=()=>receipt(r)
+        list.append(line)
+        net+=value(r)
+      }
+      if(filtered.length){
+        const total=document.createElement('div')
+        total.className='stockTotal'
+        total.textContent=(day||query?'Cambio neto del filtro · ':'Total · ')+(net/1000).toLocaleString('es-MX')
+        list.append(total)
+        const hint=document.createElement('p')
+        hint.className='muted'
+        hint.textContent='Toca un movimiento para ver el recibo.'
+        list.append(hint)
+      }
+      return
+    }
+    for(const r of filtered.reverse()){
       const card=document.createElement('article')
       card.className='item'
-      if(kind==='stock'){
-        if(previousDay!==r.date){
-          const heading=document.createElement('h3')
-          heading.textContent=new Date(r.date+'T12:00:00').toLocaleDateString('es-MX',{dateStyle:'long'})
-          list.append(heading)
-          previousDay=r.date
-        }
-        const title=document.createElement('strong')
-        title.style.color=r.type==='Entrada'?'#86d7a8':'#ff9797'
-        title.textContent=r.type+'   '+(r.type==='Entrada'?'+':'−')+r.qty
-        card.append(title,'\n'+r.product+(r.client?'\nCliente · '+r.client:'')+(r.note?'\n'+r.note:'')+'\n'+new Date(r.created).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}))
-      }else card.textContent=detail(r)
+      card.textContent=detail(r)
       if(kind!=='diary'){
         const button=document.createElement('button')
         button.textContent=kind==='stock'?'Ver recibo':'Ver comprobante'
